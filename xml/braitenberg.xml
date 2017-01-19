@@ -6,6 +6,7 @@
 
   <screens>
 
+
     <screen name="Braiternberg" show="true" follow="false">
       <size   width="800" height="800"/>
       <camera>
@@ -30,6 +31,8 @@
       <!-- </osd> -->
     <!-- </screen> -->
 
+    <sky name="YARS/CloudySky"/>
+
     <cameras>
       <orbit speed="0.5">
         <lookAtX p="0.05" i="0.001"  d="0.002"/>
@@ -41,6 +44,7 @@
       </orbit>
       <centre speed="1.5"/>
     </cameras>
+
 
     <followables>
       <followable name="main body"/>
