@@ -568,29 +568,29 @@
 
   <traces>
     <trace target="main body" length="15" max="1000" time="60" particles="false">
-      <init  colour="FF0000" size="0.05"/>
-      <final colour="FF000000" size="0.00"/>
-      <offset z="0.0" local="true"/>
+      <init  colour="668092" size="0.05"/>
+      <final colour="66809200" size="0.00"/>
+      <offset z="1.0" local="true"/>
     </trace>
     <trace target="front left femur" length="15" max="1000" time="60" particles="false">
-      <init  colour="00FF00" size="0.05"/>
-      <final colour="00FF0000" size="0.00"/>
+      <init  colour="668092" size="0.05"/>
+      <final colour="66809200" size="0.00"/>
       <offset z="0.0" local="true"/>
     </trace>
     <trace target="front left tarsus" length="15" max="1000" time="60" particles="false">
-      <init  colour="0000FF" size="0.05"/>
-      <final colour="0000FF00" size="0.00"/>
+      <init  colour="668092" size="0.05"/>
+      <final colour="66809200" size="0.00"/>
       <offset z="0.0" local="true"/>
     </trace>
 
     <trace target="front right femur" length="15" max="1000" time="60" particles="false">
-      <init  colour="F0FF00" size="0.05"/>
-      <final colour="F0FF0000" size="0.00"/>
+      <init  colour="668092" size="0.05"/>
+      <final colour="66809200" size="0.00"/>
       <offset z="0.0" local="true"/>
     </trace>
     <trace target="front right tarsus" length="15" max="1000" time="60" particles="false">
-      <init  colour="F000FF" size="0.05"/>
-      <final colour="F000FF00" size="0.00"/>
+      <init  colour="668092" size="0.05"/>
+      <final colour="66809200" size="0.00"/>
       <offset z="0.0" local="true"/>
     </trace>
   </traces>
