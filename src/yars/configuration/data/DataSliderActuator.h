@@ -12,9 +12,8 @@
 
 #include <pthread.h>
 
-# define SLIDER                        "slider"
-# define YARS_STRING_SLIDER            (char*)SLIDER
-# define YARS_STRING_SLIDER_DEFINITION (char*)SLIDER DIVIDER DEFINITION
+# define YARS_STRING_SLIDER            (char*)"slider"
+# define YARS_STRING_SLIDER_DEFINITION (char*)"slider_definition"
 
 class SliderParameter
 {
