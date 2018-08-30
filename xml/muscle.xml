@@ -117,6 +117,27 @@
           </muscle>
       </actuators>
       <sensors>
+       <muscle name="muscle sensor">
+        <object name="muscle"/>
+
+        <domain min="0" max="2.0"/> 
+        <mapping min="0" max="2.0"/> 
+        
+        <domain min="0" max="2.0"/> 
+        <mapping min="0" max="2.0"/>
+
+        <domain min="0" max="2.0"/>
+        <mapping min="0" max="2.0"/>
+        
+        <domain min="0" max="2.0"/>
+        <mapping min="0" max="2"/>
+        
+        <domain min="0" max="2.0"/>
+        <mapping min="0" max="2"/>
+        <domain min="0" max="2.0"/>
+        <mapping min="0" max="2"/>
+
+      </muscle>
       </sensors>
 
       <controller module="SquareWave" frequency="500">
