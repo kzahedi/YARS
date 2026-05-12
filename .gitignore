@@ -3,6 +3,14 @@ tags
 .vimprj/settings.vim
 .DS_Store
 build
+build-asan/
+lib/
+_deps/
+shader_cache/
+ogre.log
+/braitenberg
+braitenberg-*.csv
+docs/videos/
 .vscode
 *.vim
 *.vim
