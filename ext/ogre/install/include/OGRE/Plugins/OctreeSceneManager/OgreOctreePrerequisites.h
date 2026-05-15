@@ -9,15 +9,15 @@
 #  ifndef _OgreOctreePluginExport
 #    ifdef Plugin_OctreeSceneManager_EXPORTS
         /* We are building this library */
-#      define _OgreOctreePluginExport 
+#      define _OgreOctreePluginExport __attribute__((visibility("default")))
 #    else
         /* We are using this library */
-#      define _OgreOctreePluginExport 
+#      define _OgreOctreePluginExport __attribute__((visibility("default")))
 #    endif
 #  endif
 
 #  ifndef PLUGIN_OCTREESCENEMANAGER_NO_EXPORT
-#    define PLUGIN_OCTREESCENEMANAGER_NO_EXPORT 
+#    define PLUGIN_OCTREESCENEMANAGER_NO_EXPORT __attribute__((visibility("hidden")))
 #  endif
 #endif
 

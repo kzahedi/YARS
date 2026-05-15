@@ -9,15 +9,15 @@
 #  ifndef _OgreGL3PlusExport
 #    ifdef RenderSystem_GL3Plus_EXPORTS
         /* We are building this library */
-#      define _OgreGL3PlusExport 
+#      define _OgreGL3PlusExport __attribute__((visibility("default")))
 #    else
         /* We are using this library */
-#      define _OgreGL3PlusExport 
+#      define _OgreGL3PlusExport __attribute__((visibility("default")))
 #    endif
 #  endif
 
 #  ifndef RENDERSYSTEM_GL3PLUS_NO_EXPORT
-#    define RENDERSYSTEM_GL3PLUS_NO_EXPORT 
+#    define RENDERSYSTEM_GL3PLUS_NO_EXPORT __attribute__((visibility("hidden")))
 #  endif
 #endif
 

@@ -26,19 +26,57 @@ THE SOFTWARE
 #ifndef __OgreDefaultWorkQueue_H__
 #define __OgreDefaultWorkQueue_H__
 
-#if OGRE_THREAD_PROVIDER == 0
-    #include "OgreDefaultWorkQueueStandard.h"
-#elif OGRE_THREAD_PROVIDER == 1
-    #include "OgreDefaultWorkQueueStandard.h"
-#elif OGRE_THREAD_PROVIDER == 2
-    #include "OgreDefaultWorkQueueStandard.h"
-#elif OGRE_THREAD_PROVIDER == 3
-    #include "OgreDefaultWorkQueueTBB.h"
-#elif OGRE_THREAD_PROVIDER == 4
-	#include "OgreDefaultWorkQueueStandard.h"
+#include "OgreWorkQueue.h"
+
+namespace Ogre
+{
+    /** Implementation of a general purpose request / response style background work queue.
+
+        This default implementation of a work queue starts a thread pool and 
+        provides queues to process requests. 
+    */
+    class _OgreExport DefaultWorkQueue : public DefaultWorkQueueBase
+    {
+    public:
+
+        DefaultWorkQueue(const String& name = BLANKSTRING);
+        virtual ~DefaultWorkQueue(); 
+
+        /// Main function for each thread spawned.
+        void _threadMain() override;
+
+        /// @copydoc WorkQueue::shutdown
+        void shutdown() override;
+
+        /// @copydoc WorkQueue::startup
+        void startup(bool forceRestart = true) override;
+
+    protected:
+        /** To be called by a separate thread; will return immediately if there
+            are items in the queue, or suspend the thread until new items are added
+            otherwise.
+        */
+        virtual void waitForNextRequest();
+
+        /// Notify that a thread has registered itself with the render system
+        virtual void notifyThreadRegistered();
+
+        void notifyWorkers() override;
+
+        size_t mNumThreadsRegisteredWithRS;
+        /// Init notification mutex (must lock before waiting on initCondition)
+        OGRE_WQ_MUTEX(mInitMutex);
+        /// Synchroniser token to wait / notify on thread init 
+        OGRE_WQ_THREAD_SYNCHRONISER(mInitSync);
+
+        OGRE_WQ_THREAD_SYNCHRONISER(mRequestCondition);
+#if OGRE_THREAD_SUPPORT
+        typedef std::vector<OGRE_THREAD_TYPE*> WorkerThreadList;
+        WorkerThreadList mWorkers;
 #endif
 
+    };
+
+}
+
 #endif
-
-
-

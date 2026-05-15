@@ -9,15 +9,15 @@
 #  ifndef _OgreParticleFXExport
 #    ifdef Plugin_ParticleFX_EXPORTS
         /* We are building this library */
-#      define _OgreParticleFXExport 
+#      define _OgreParticleFXExport __attribute__((visibility("default")))
 #    else
         /* We are using this library */
-#      define _OgreParticleFXExport 
+#      define _OgreParticleFXExport __attribute__((visibility("default")))
 #    endif
 #  endif
 
 #  ifndef PLUGIN_PARTICLEFX_NO_EXPORT
-#    define PLUGIN_PARTICLEFX_NO_EXPORT 
+#    define PLUGIN_PARTICLEFX_NO_EXPORT __attribute__((visibility("hidden")))
 #  endif
 #endif
 

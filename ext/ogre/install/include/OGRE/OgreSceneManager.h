@@ -39,7 +39,7 @@ Torus Knot Software Ltd.
 #include "OgreCommon.h"
 #include "OgreSceneQuery.h"
 #include "OgreAutoParamDataSource.h"
-#include "OgreAnimationState.h"
+#include "OgreAnimation.h"
 #include "OgreRenderQueue.h"
 #include "OgreRenderQueueSortingGrouping.h"
 #include "OgreResourceGroupManager.h"
@@ -63,13 +63,20 @@ namespace Ogre {
     /** Structure containing the configuration for one shadow texture. */
     struct ShadowTextureConfig
     {
-        unsigned int width;
-        unsigned int height;
+        uint32 width;
+        uint32 height;
+        uint32 depth;
         PixelFormat format;
-        unsigned int fsaa;
         uint16      depthBufferPoolId;
+        uint16      extraFlags;
+        uint8       fsaa;
+        TextureType type;
 
-        ShadowTextureConfig() : width(512), height(512), format(PF_BYTE_RGBA), fsaa(0), depthBufferPoolId(1) {}
+        ShadowTextureConfig()
+            : width(512), height(512), depth(1), format(PF_BYTE_RGBA), depthBufferPoolId(1), extraFlags(0), fsaa(0),
+              type(TEX_TYPE_2D)
+        {
+        }
     };
 
     typedef std::vector<ShadowTextureConfig> ShadowTextureConfigList;
@@ -92,6 +99,7 @@ namespace Ogre {
     struct MovableObjectLodChangedEvent;
     struct EntityMeshLodChangedEvent;
     struct EntityMaterialLodChangedEvent;
+    class ShadowCasterSceneQueryListener;
 
     /** Structure collecting together information about the visible objects
     that have been discovered in a scene.
@@ -233,7 +241,7 @@ namespace Ogre {
         dependent on the Camera, which will always call back the SceneManager
         which created it to render the scene. 
      */
-    class _OgreExport SceneManager : public SceneMgtAlloc
+    class _OgreExport SceneManager : public AnimationContainer, public SceneMgtAlloc
     {
     public:
         enum QueryTypeMask : uint32
@@ -252,17 +260,6 @@ namespace Ogre {
             FRUSTUM_TYPE_MASK = 0x04000000,
             /// User type mask limit
             USER_TYPE_MASK_LIMIT = FRUSTUM_TYPE_MASK
-        };
-        /** Comparator for material map, for sorting materials into render order (e.g. transparent last).
-        */
-        struct materialLess
-        {
-            _OgreExport bool operator()(const Material* x, const Material* y) const;
-        };
-        /// Comparator for sorting lights relative to a point
-        struct lightLess
-        {
-            _OgreExport bool operator()(const Light* a, const Light* b) const;
         };
 
         /// Describes the stage of rendering when performing complex illumination
@@ -406,19 +403,20 @@ namespace Ogre {
             void renderObjects(const QueuedRenderableCollection& objs, QueuedRenderableCollection::OrganisationMode om,
                                bool lightScissoringClipping, bool doLightIteration,
                                const LightList* manualLightList = 0, bool transparentShadowCastersMode = false);
+
+            void renderTransparents(const RenderPriorityGroup* priorityGrp, QueuedRenderableCollection::OrganisationMode om);
         };
         /// Allow visitor helper to access protected methods
         friend class SceneMgrQueuedRenderableVisitor;
 
         typedef std::map<String, Camera* > CameraList;
-        typedef std::map<String, Animation*> AnimationList;
         typedef std::map<String, MovableObject*> MovableObjectMap;
+        typedef std::map<String, StaticGeometry* > StaticGeometryMap;
     private:
         HardwareVertexBufferPtr mInstanceBuffer;
 
         void renderInstancedObject(const RenderableList& rend, const Pass* pass,
             bool lightScissoringClipping, bool doLightIteration, const LightList* manualLightList = 0);
-    protected:
 
         /// Subclasses can override this to ensure their specialised SceneNode is used.
         virtual SceneNode* createSceneNodeImpl(void);
@@ -427,22 +425,20 @@ namespace Ogre {
 
         /// Instance name
         String mName;
-
         /// Queue of objects for rendering
         std::unique_ptr<RenderQueue> mRenderQueue;
 
-        /// The rendering system to send the scene to
-        RenderSystem *mDestRenderSystem;
-
-        /** Central list of cameras - for easy memory management and lookup.
-        */
-        CameraList mCameras;
-
-        typedef std::map<String, StaticGeometry* > StaticGeometryList;
-        StaticGeometryList mStaticGeometryList;
+        StaticGeometryMap mStaticGeometryList;
 
         typedef std::map<String, InstanceManager*> InstanceManagerMap;
         InstanceManagerMap  mInstanceManagerMap;
+
+        /// The rendering system to send the scene to
+        RenderSystem *mDestRenderSystem;
+    protected:
+        /** Central list of cameras - for easy memory management and lookup.
+        */
+        CameraList mCameras;
 
         typedef std::vector<SceneNode*> SceneNodeList;
 
@@ -454,11 +450,13 @@ namespace Ogre {
         */
         SceneNodeList mSceneNodes;
 
+        /// Camera in progress
+        Camera* mCameraInProgress;
+
+    private:
         /// additional map to speed up lookup by name
         std::map<String, SceneNode*> mNamedNodes;
 
-        /// Camera in progress
-        Camera* mCameraInProgress;
         /// Current Viewport
         Viewport* mCurrentViewport;
 
@@ -470,12 +468,11 @@ namespace Ogre {
         AutoTrackingSceneNodes mAutoTrackingSceneNodes;
 
         // Sky params
-        class _OgreExport SkyRenderer : public Listener, public Node::Listener
+        class _OgreExport SkyRenderer : public Listener
         {
         protected:
             SceneManager* mSceneManager;
             virtual void _updateRenderQueue(RenderQueue* queue) = 0;
-            void nodeDestroyed(const Node*) override;
         public:
             enum BoxPlane
             {
@@ -488,6 +485,7 @@ namespace Ogre {
             };
 
             SkyRenderer(SceneManager* owner);
+            virtual ~SkyRenderer();
 
             SceneNode* mSceneNode;
             bool mEnabled;
@@ -496,7 +494,9 @@ namespace Ogre {
             void postFindVisibleObjects(SceneManager* source, IlluminationRenderStage irs, Viewport* vp) override;
         };
 
-        class _OgreExport SkyPlaneRenderer : public SkyRenderer
+        std::unique_ptr<SkyRenderer> mSkyRenderer;
+
+        class SkyPlaneRenderer : public SkyRenderer
         {
             Entity* mSkyPlaneEntity;
             Plane mSkyPlane;
@@ -504,12 +504,11 @@ namespace Ogre {
         public:
             SkyPlaneRenderer(SceneManager* owner) : SkyRenderer(owner), mSkyPlaneEntity(0) {}
             SkyPlaneGenParameters mSkyPlaneGenParameters;
-            void setSkyPlane(bool enable, const Plane& plane, const String& materialName,
-                             Real scale, Real tiling, uint8 renderQueue, Real bow, int xsegments,
-                             int ysegments, const String& groupName);
-        } mSkyPlane;
+            void create(const Plane& plane, const String& materialName, Real scale, Real tiling, uint8 renderQueue,
+                        Real bow, int xsegments, int ysegments, const String& groupName);
+        };
 
-        class _OgreExport SkyBoxRenderer : public SkyRenderer
+        class SkyBoxRenderer : public SkyRenderer
         {
             std::unique_ptr<ManualObject> mSkyBoxObj;
 
@@ -518,12 +517,11 @@ namespace Ogre {
         public:
             SkyBoxRenderer(SceneManager* owner) : SkyRenderer(owner) {}
             SkyBoxGenParameters mSkyBoxGenParameters;
-            void setSkyBox(bool enable, const String& materialName, Real distance,
-                           uint8 renderQueue, const Quaternion& orientation,
-                           const String& groupName);
-        } mSkyBox;
+            void create(const String& materialName, Real distance, uint8 renderQueue, const Quaternion& orientation,
+                        const String& groupName);
+        };
 
-        class _OgreExport SkyDomeRenderer : public SkyRenderer
+        class SkyDomeRenderer : public SkyRenderer
         {
             std::array<Entity*, 5> mSkyDomeEntity;
             Quaternion mSkyDomeOrientation;
@@ -538,11 +536,10 @@ namespace Ogre {
         public:
             SkyDomeRenderer(SceneManager* owner)  : SkyRenderer(owner) {}
             SkyDomeGenParameters mSkyDomeGenParameters;
-            void setSkyDome(bool enable, const String& materialName, Real curvature, Real tiling,
-                            Real distance, uint8 renderQueue, const Quaternion& orientation,
-                            int xsegments, int ysegments, int ysegments_keep,
-                            const String& groupName);
-        } mSkyDome;
+            void create(const String& materialName, Real curvature, Real tiling, Real distance, uint8 renderQueue,
+                        const Quaternion& orientation, int xsegments, int ysegments, int ysegments_keep,
+                        const String& groupName);
+        };
 
         // Fog
         FogMode mFogMode;
@@ -560,9 +557,9 @@ namespace Ogre {
         bool mResetIdentityView;
         bool mResetIdentityProj;
 
-        bool mNormaliseNormalsOnScale;
         bool mFlipCullingOnNegativeScale;
         CullingMode mPassCullingMode;
+        static bool msPerRenderableLights;
 
     protected:
 
@@ -610,9 +607,6 @@ namespace Ogre {
                     MovableObjectMap map;
                     OGRE_MUTEX(mutex);
         };
-        typedef std::map<String, MovableObjectCollection*> MovableObjectCollectionMap;
-        MovableObjectCollectionMap mMovableObjectCollectionMap;
-        NameGenerator mMovableNameGenerator;
         /** Gets the movable object collection for the given type name.
 
             This method create new collection if the collection does not exist.
@@ -632,34 +626,163 @@ namespace Ogre {
         */
         virtual void initRenderQueue(void);
 
-        struct _OgreExport ShadowRenderer
+        /** Internal method to validate whether a Pass should be allowed to render.
+
+            Called just before a pass is about to be used for rendering a group to
+            allow the SceneManager to omit it if required. A return value of false
+            skips this pass.
+        */
+        bool validatePassForRendering(const Pass* pass);
+
+        /** Internal method to validate whether a Renderable should be allowed to render.
+
+        Called just before a pass is about to be used for rendering a Renderable to
+        allow the SceneManager to omit it if required. A return value of false
+        skips it.
+        */
+        bool validateRenderableForRendering(const Pass* pass, const Renderable* rend);
+
+        /** Internal utility method for rendering a single object.
+
+            Assumes that the pass has already been set up.
+        @copydetail _injectRenderWithPass
+        @param lightScissoringClipping If true, passes that have the getLightScissorEnabled
+        and/or getLightClipPlanesEnabled flags will cause calculation and setting of
+        scissor rectangle and user clip planes.
+        */
+        void renderSingleObject(Renderable* rend, const Pass* pass,
+            bool lightScissoringClipping, bool doLightIteration, const LightList* manualLightList = 0);
+
+        void updateCachedLightInfos(const Camera* camera);
+
+        /** Internal method for locating a list of lights which could be affecting the frustum.
+
+            Custom scene managers are encouraged to override this method to make use of their
+            scene partitioning scheme to more efficiently locate lights, and to eliminate lights
+            which may be occluded by world geometry.
+            If the list of lights is different to the list returned by
+            SceneManager::_getLightsAffectingFrustum before this method was called, then this
+            method should update that cached list and call SceneManager::_notifyLightsDirty to
+            mark that the internal light cache has changed.
+        */
+        virtual void findLightsAffectingFrustum(const Camera* camera);
+        /// Internal method for creating shadow textures (texture-based shadows)
+        virtual void ensureShadowTexturesCreated();
+
+        const std::vector<Camera*>& getShadowTextureCameras();
+        bool isShadowTextureConfigDirty() const;
+
+        /// Internal method for firing the queue start event, returns true if queue is to be skipped
+        virtual bool fireRenderQueueStarted(uint8 id, const String& cameraName);
+        /// Internal method for firing the queue end event, returns true if queue is to be repeated
+        virtual bool fireRenderQueueEnded(uint8 id, const String& cameraName);
+
+    private:
+        /** Internal method for creating the AutoParamDataSource instance. */
+        AutoParamDataSource* createAutoParamDataSource(void) const
+        {
+            return OGRE_NEW AutoParamDataSource();
+        }
+
+        /// Internal method for destroying shadow textures (texture-based shadows)
+        void destroyShadowTextures(void);
+
+        /** Internal method for preparing the render queue for use with each render. */
+        void prepareRenderQueue(void);
+
+        /** Internal method for setting the destination viewport for the next render. */
+        void setViewport(Viewport *vp);
+
+        /// Internal method for firing the queue start event
+        void firePreRenderQueues();
+        /// Internal method for firing the queue end event
+        void firePostRenderQueues();
+        /// Internal method for firing when rendering a single object.
+        void fireRenderSingleObject(Renderable* rend, const Pass* pass, const AutoParamDataSource* source,
+            const LightList* pLightList, bool suppressRenderStateChanges);
+        /// Internal method for firing pre update scene graph event
+        void firePreUpdateSceneGraph(Camera* camera);
+        /// Internal method for firing post update scene graph event
+        void firePostUpdateSceneGraph(Camera* camera);
+        /// Internal method for firing find visible objects event
+        void firePreFindVisibleObjects(Viewport* v);
+        /// Internal method for firing find visible objects event
+        void firePostFindVisibleObjects(Viewport* v);
+        /// Internal method for firing destruction event
+        void fireSceneManagerDestroyed();
+
+        /** Internal method used by _renderSingleObject to set the world transform */
+        void setWorldTransform(Renderable* rend);
+
+        /** Internal method used by _renderSingleObject to render a single light pass */
+        void issueRenderWithLights(Renderable* rend, const Pass* pass,
+                                   const LightList* pLightListToUse,
+                                   bool lightScissoringClipping);
+
+        /** Internal method used by _renderSingleObject to deal with renderables
+            which override the camera's own view / projection matrices. */
+        void resetViewProjMode();
+
+        typedef std::map<String, MovableObjectCollection*> MovableObjectCollectionMap;
+        MovableObjectCollectionMap mMovableObjectCollectionMap;
+        NameGenerator mMovableNameGenerator;
+
+        /// Flag indicating whether SceneNodes will be rendered as a set of 3 axes
+        bool mDisplayNodes;
+        std::unique_ptr<DebugDrawer> mDebugDrawer;
+
+        /// Storage of animations, lookup by name
+        AnimationList mAnimationsList;
+        OGRE_MUTEX(mAnimationsListMutex);
+        AnimationStateSet mAnimationStates;
+
+        typedef std::vector<RenderQueueListener*> RenderQueueListenerList;
+        RenderQueueListenerList mRenderQueueListeners;
+
+        typedef std::vector<RenderObjectListener*> RenderObjectListenerList;
+        RenderObjectListenerList mRenderObjectListeners;
+        typedef std::vector<Listener*> ListenerList;
+        ListenerList mListeners;
+
+        /** Flag that indicates if all of the scene node's bounding boxes should be shown as a wireframe. */
+        bool mShowBoundingBoxes;
+
+        /// Utility class for calculating automatic parameters for gpu programs
+        std::unique_ptr<AutoParamDataSource> mAutoParamDataSource;
+
+        GpuProgramParametersPtr mFixedFunctionParams;
+
+        CompositorChain* mActiveCompositorChain;
+        bool mLateMaterialResolving;
+
+        IlluminationRenderStage mIlluminationStage;
+
+        typedef std::vector<InstanceManager*>      InstanceManagerVec;
+        InstanceManagerVec mDirtyInstanceManagers;
+        InstanceManagerVec mDirtyInstanceMgrsTmp;
+
+        /** Updates all instance managaers with dirty instance batches. @see _addDirtyInstanceManager */
+        void updateDirtyInstanceManagers(void);
+
+        void _destroySceneNode(SceneNodeList::iterator it);
+
+        ShadowTechnique mShadowTechnique;
+        struct _OgreExport TextureShadowRenderer
         {
             typedef std::vector<Camera*> CameraList;
             typedef std::map< const Camera*, const Light* > ShadowCamLightMapping;
 
-            ShadowRenderer(SceneManager* owner);
-            ~ShadowRenderer();
+            TextureShadowRenderer(SceneManager* owner);
+            ~TextureShadowRenderer();
 
             SceneManager* mSceneManager;
             RenderSystem* mDestRenderSystem;
-
-            ShadowTechnique mShadowTechnique;
-            ColourValue mShadowColour;
+            // common members end
 
             /// A pass designed to let us render shadow colour on white for texture shadows
             Pass* mShadowCasterPlainBlackPass;
             /// A pass designed to let us render shadow receivers for texture shadows
             Pass* mShadowReceiverPass;
-
-            Pass* mShadowModulativePass;
-
-            Pass* mShadowDebugPass;
-            Pass* mShadowStencilPass;
-            HardwareIndexBufferSharedPtr mShadowIndexBuffer;
-            size_t mShadowIndexBufferSize;
-            size_t mShadowIndexBufferUsedSize;
-            static GpuProgramParametersSharedPtr msInfiniteExtrusionParams;
-            static GpuProgramParametersSharedPtr msFiniteExtrusionParams;
 
             Pass* mShadowTextureCustomCasterPass;
             Pass* mShadowTextureCustomReceiverPass;
@@ -675,15 +798,7 @@ namespace Ogre {
             // Array defining shadow texture index in light list.
             std::vector<size_t> mShadowTextureIndexLightList;
 
-            Rectangle2D* mFullScreenQuad;
-
             ShadowTextureList mShadowTextures;
-
-            bool mShadowAdditiveLightClip;
-            bool mDebugShadows;
-            bool mShadowMaterialInitDone;
-            bool mShadowUseInfiniteFarPlane;
-            Real mShadowDirLightExtrudeDist;
 
             Real mDefaultShadowFarDist;
             Real mDefaultShadowFarDistSquared;
@@ -706,12 +821,6 @@ namespace Ogre {
 
             void setShadowTechnique(ShadowTechnique technique);
 
-            /// Internal method for creating shadow textures (texture-based shadows)
-            void ensureShadowTexturesCreated();
-            void prepareShadowTextures(Camera* cam, Viewport* vp, const LightList* lightList);
-            /// Internal method for destroying shadow textures (texture-based shadows)
-            void destroyShadowTextures(void);
-
             /** Internal method for turning a regular pass into a shadow caster pass.
 
                 This is only used for texture shadows, basically we're trying to
@@ -732,18 +841,21 @@ namespace Ogre {
             */
             const Pass* deriveShadowReceiverPass(const Pass* pass);
 
-            void initShadowVolumeMaterials();
+            const Pass* deriveTextureShadowPass(const Pass* pass);
+
             void setShadowTextureCasterMaterial(const MaterialPtr& mat);
             void setShadowTextureReceiverMaterial(const MaterialPtr& mat);
-            void setShadowColour(const ColourValue& colour);
+
             void render(RenderQueueGroup* group, QueuedRenderableCollection::OrganisationMode om);
 
-            /** Render a group with the added complexity of additive stencil shadows. */
-            void renderAdditiveStencilShadowedQueueGroupObjects(RenderQueueGroup* group,
-                QueuedRenderableCollection::OrganisationMode om);
-            /** Render a group with the added complexity of modulative stencil shadows. */
-            void renderModulativeStencilShadowedQueueGroupObjects(RenderQueueGroup* group,
-                QueuedRenderableCollection::OrganisationMode om);
+            /// Internal method for creating shadow textures (texture-based shadows)
+            void ensureShadowTexturesCreated();
+            void setupRenderTarget(const String& camName, RenderTarget* rendTarget, uint16 depthBufferId);
+            void prepareShadowTextures(Camera* cam, Viewport* vp, const LightList* lightList);
+            void prepareTexCam(Camera* texCam, Camera* cam, Viewport* vp, Light* light, size_t j);
+            /// Internal method for destroying shadow textures (texture-based shadows)
+            void destroyShadowTextures(void);
+
             /** Render a group rendering only shadow casters. */
             void renderTextureShadowCasterQueueGroupObjects(RenderQueueGroup* group,
                 QueuedRenderableCollection::OrganisationMode om);
@@ -760,6 +872,74 @@ namespace Ogre {
 
             /**  Returns the shadow caster AAB for a specific light-camera combination */
             const VisibleObjectsBoundsInfo& getShadowCasterBoundsInfo(const Light* light, size_t iteration) const;
+
+            const TexturePtr& getShadowTexture(size_t shadowIndex);
+
+            size_t getShadowTexIndex(size_t lightIndex);
+
+            void resolveShadowTexture(TextureUnitState* tu, size_t shadowIndex, size_t shadowTexUnitIndex) const;
+
+            void setShadowTextureSettings(uint16 size, uint16 count, PixelFormat fmt, uint16 fsaa,
+                                            uint16 depthBufferPoolId);
+            void setShadowTextureSize(unsigned short size);
+            void setShadowTextureCount(size_t count);
+            void setShadowTexturePixelFormat(PixelFormat fmt);
+            void setShadowTextureFSAA(unsigned short fsaa);
+            void setShadowTextureConfig(size_t shadowIndex, const ShadowTextureConfig& config);
+            void setShadowTextureConfig(size_t shadowIndex, uint16 width, uint16 height, PixelFormat format,
+                                        uint16 fsaa, uint16 depthBufferPoolId);
+
+            void setShadowTextureCompositor(const String& compositorName, const String& resourceGroup);
+
+            typedef std::vector<ShadowTextureListener*> ListenerList;
+            ListenerList mListeners;
+
+            /// Internal method for firing the texture shadows updated event
+            void fireShadowTexturesUpdated(size_t numberOfShadowTextures);
+            /// Internal method for firing the pre caster texture shadows event
+            void fireShadowTexturesPreCaster(Light* light, Camera* camera, size_t iteration);
+            /// Internal method for firing the pre receiver texture shadows event
+            void fireShadowTexturesPreReceiver(Light* light, Frustum* f);
+            void sortLightsAffectingFrustum(LightList& lightList) const;
+        } mTextureShadowRenderer;
+
+        struct _OgreExport StencilShadowRenderer
+        {
+            StencilShadowRenderer(SceneManager* owner);
+            ~StencilShadowRenderer();
+
+            SceneManager* mSceneManager;
+            RenderSystem* mDestRenderSystem;
+
+            Pass* mShadowModulativePass;
+
+            Pass* mShadowDebugPass;
+            Pass* mShadowStencilPass;
+            HardwareIndexBufferSharedPtr mShadowIndexBuffer;
+            size_t mShadowIndexBufferSize;
+            size_t mShadowIndexBufferUsedSize;
+            static GpuProgramParametersSharedPtr msInfiniteExtrusionParams;
+            static GpuProgramParametersSharedPtr msFiniteExtrusionParams;
+
+            Rectangle2D* mFullScreenQuad;
+
+            bool mShadowAdditiveLightClip;
+            bool mDebugShadows;
+            bool mShadowMaterialInitDone;
+            bool mShadowUseInfiniteFarPlane;
+            Real mShadowDirLightExtrudeDist;
+
+            void setShadowTechnique(ShadowTechnique technique);
+
+            void initShadowVolumeMaterials();
+            void render(RenderQueueGroup* group, QueuedRenderableCollection::OrganisationMode om);
+
+            /** Render a group with the added complexity of additive stencil shadows. */
+            void renderAdditiveStencilShadowedQueueGroupObjects(RenderQueueGroup* group,
+                QueuedRenderableCollection::OrganisationMode om);
+            /** Render a group with the added complexity of modulative stencil shadows. */
+            void renderModulativeStencilShadowedQueueGroupObjects(RenderQueueGroup* group,
+                QueuedRenderableCollection::OrganisationMode om);
 
             /** Internal method for rendering all the objects for a given light into the
                 stencil buffer.
@@ -782,181 +962,19 @@ namespace Ogre {
                 Pass* pass, const LightList *manualLightList, unsigned long flags,
                 bool secondpass, bool zfail, bool twosided);
 
-            size_t getShadowTexIndex(size_t lightIndex);
-
             void setShadowIndexBufferSize(size_t size);
-
-            const TexturePtr& getShadowTexture(size_t shadowIndex);
-
-            void resolveShadowTexture(TextureUnitState* tu, size_t shadowIndex, size_t shadowTexUnitIndex) const;
-
-            void setShadowTextureSettings(uint16 size, uint16 count, PixelFormat fmt, uint16 fsaa,
-                                          uint16 depthBufferPoolId);
-            void setShadowTextureSize(unsigned short size);
-            void setShadowTextureCount(size_t count);
-            void setShadowTexturePixelFormat(PixelFormat fmt);
-            void setShadowTextureFSAA(unsigned short fsaa);
-            void setShadowTextureConfig(size_t shadowIndex, const ShadowTextureConfig& config);
-            void setShadowTextureConfig(size_t shadowIndex, uint16 width, uint16 height, PixelFormat format,
-                                        uint16 fsaa, uint16 depthBufferPoolId);
 
             typedef std::vector<ShadowCaster*> ShadowCasterList;
             ShadowCasterList mShadowCasterList;
             std::unique_ptr<SphereSceneQuery> mShadowCasterSphereQuery;
             std::unique_ptr<AxisAlignedBoxSceneQuery> mShadowCasterAABBQuery;
-
-            typedef std::vector<ShadowTextureListener*> ListenerList;
-            ListenerList mListeners;
-
-            /// Inner class to use as callback for shadow caster scene query
-            class _OgreExport ShadowCasterSceneQueryListener : public SceneQueryListener, public SceneMgtAlloc
-            {
-            protected:
-                SceneManager* mSceneMgr;
-                ShadowCasterList* mCasterList;
-                bool mIsLightInFrustum;
-                const PlaneBoundedVolumeList* mLightClipVolumeList;
-                const Camera* mCamera;
-                const Light* mLight;
-                Real mFarDistSquared;
-            public:
-                ShadowCasterSceneQueryListener(SceneManager* sm) : mSceneMgr(sm),
-                    mCasterList(0), mIsLightInFrustum(false), mLightClipVolumeList(0),
-                    mCamera(0), mFarDistSquared(0) {}
-                // Prepare the listener for use with a set of parameters
-                void prepare(bool lightInFrustum, const PlaneBoundedVolumeList* lightClipVolumes,
-                             const Light* light, const Camera* cam, ShadowCasterList* casterList,
-                             Real farDistSquared)
-                {
-                    mCasterList = casterList;
-                    mIsLightInFrustum = lightInFrustum;
-                    mLightClipVolumeList = lightClipVolumes;
-                    mCamera = cam;
-                    mLight = light;
-                    mFarDistSquared = farDistSquared;
-                }
-                bool queryResult(MovableObject* object) override;
-                bool queryResult(SceneQuery::WorldFragment* fragment) override;
-            };
-
             std::unique_ptr<ShadowCasterSceneQueryListener> mShadowCasterQueryListener;
 
             /** Internal method for locating a list of shadow casters which
                 could be affecting the frustum for a given light.
             */
             const ShadowCasterList& findShadowCastersForLight(const Light* light, const Camera* camera);
-            /// Internal method for firing the texture shadows updated event
-            void fireShadowTexturesUpdated(size_t numberOfShadowTextures);
-            /// Internal method for firing the pre caster texture shadows event
-            void fireShadowTexturesPreCaster(Light* light, Camera* camera, size_t iteration);
-            /// Internal method for firing the pre receiver texture shadows event
-            void fireShadowTexturesPreReceiver(Light* light, Frustum* f);
-            void sortLightsAffectingFrustum(LightList& lightList) const;
-        } mShadowRenderer;
-
-        /** Internal method to validate whether a Pass should be allowed to render.
-
-            Called just before a pass is about to be used for rendering a group to
-            allow the SceneManager to omit it if required. A return value of false
-            skips this pass. 
-        */
-        bool validatePassForRendering(const Pass* pass);
-
-        /** Internal method to validate whether a Renderable should be allowed to render.
-
-        Called just before a pass is about to be used for rendering a Renderable to
-        allow the SceneManager to omit it if required. A return value of false
-        skips it. 
-        */
-        bool validateRenderableForRendering(const Pass* pass, const Renderable* rend);
-
-        /// Flag indicating whether SceneNodes will be rendered as a set of 3 axes
-        bool mDisplayNodes;
-        std::unique_ptr<DebugDrawer> mDebugDrawer;
-
-        /// Storage of animations, lookup by name
-        AnimationList mAnimationsList;
-        OGRE_MUTEX(mAnimationsListMutex);
-        AnimationStateSet mAnimationStates;
-        
-        /** Internal method used by _renderSingleObject to set the world transform */
-        void setWorldTransform(Renderable* rend);
-
-        /** Internal method used by _renderSingleObject to render a single light pass */
-        void issueRenderWithLights(Renderable* rend, const Pass* pass,
-                                   const LightList* pLightListToUse,
-                                   bool lightScissoringClipping);
-
-        /** Internal method used by _renderSingleObject to deal with renderables
-            which override the camera's own view / projection matrices. */
-        void resetViewProjMode();
-
-        typedef std::vector<RenderQueueListener*> RenderQueueListenerList;
-        RenderQueueListenerList mRenderQueueListeners;
-
-        typedef std::vector<RenderObjectListener*> RenderObjectListenerList;
-        RenderObjectListenerList mRenderObjectListeners;
-        typedef std::vector<Listener*> ListenerList;
-        ListenerList mListeners;
-        /// Internal method for firing the queue start event
-        void firePreRenderQueues();
-        /// Internal method for firing the queue end event
-        void firePostRenderQueues();
-        /// Internal method for firing the queue start event, returns true if queue is to be skipped
-        virtual bool fireRenderQueueStarted(uint8 id, const String& invocation);
-        /// Internal method for firing the queue end event, returns true if queue is to be repeated
-        virtual bool fireRenderQueueEnded(uint8 id, const String& invocation);
-        /// Internal method for firing when rendering a single object.
-        void fireRenderSingleObject(Renderable* rend, const Pass* pass, const AutoParamDataSource* source,
-            const LightList* pLightList, bool suppressRenderStateChanges);
-        /// Internal method for firing pre update scene graph event
-        void firePreUpdateSceneGraph(Camera* camera);
-        /// Internal method for firing post update scene graph event
-        void firePostUpdateSceneGraph(Camera* camera);
-        /// Internal method for firing find visible objects event
-        void firePreFindVisibleObjects(Viewport* v);
-        /// Internal method for firing find visible objects event
-        void firePostFindVisibleObjects(Viewport* v);
-        /// Internal method for firing destruction event
-        void fireSceneManagerDestroyed();
-        /** Internal method for setting the destination viewport for the next render. */
-        void setViewport(Viewport *vp);
-
-        /** Flag that indicates if all of the scene node's bounding boxes should be shown as a wireframe. */
-        bool mShowBoundingBoxes;      
-
-        /** Internal method for rendering all objects using the default queue sequence. */
-        void renderVisibleObjectsDefaultSequence(void);
-        /** Internal method for preparing the render queue for use with each render. */
-        void prepareRenderQueue(void);
-
-
-        /** Internal utility method for rendering a single object. 
-
-            Assumes that the pass has already been set up.
-        @copydetail _injectRenderWithPass
-        @param lightScissoringClipping If true, passes that have the getLightScissorEnabled
-        and/or getLightClipPlanesEnabled flags will cause calculation and setting of
-        scissor rectangle and user clip planes.
-        */
-        void renderSingleObject(Renderable* rend, const Pass* pass,
-            bool lightScissoringClipping, bool doLightIteration, const LightList* manualLightList = 0);
-
-        /** Internal method for creating the AutoParamDataSource instance. */
-        AutoParamDataSource* createAutoParamDataSource(void) const
-        {
-            return OGRE_NEW AutoParamDataSource();
-        }
-
-        /// Utility class for calculating automatic parameters for gpu programs
-        std::unique_ptr<AutoParamDataSource> mAutoParamDataSource;
-
-        GpuProgramParametersPtr mFixedFunctionParams;
-
-        CompositorChain* mActiveCompositorChain;
-        bool mLateMaterialResolving;
-
-        IlluminationRenderStage mIlluminationStage;
+        } mStencilShadowRenderer;
 
         /// Struct for caching light clipping information for re-use in a frame
         struct LightClippingInfo
@@ -972,93 +990,18 @@ namespace Ogre {
         LightClippingInfoMap mLightClippingInfoMap;
         unsigned long mLightClippingInfoMapFrameNumber;
 
-        /** Default sorting routine which sorts lights which cast shadows
-            to the front of a list, sub-sorting by distance.
-
-            Since shadow textures are generated from lights based on the
-            frustum rather than individual objects, a shadow and camera-wise sort is
-            required to pick the best lights near the start of the list. Up to 
-            the number of shadow textures will be generated from this.
-        */
-        struct lightsForShadowTextureLess
-        {
-            _OgreExport bool operator()(const Light* l1, const Light* l2) const;
-        };
-
-
-        /** Internal method for locating a list of lights which could be affecting the frustum.
-
-            Custom scene managers are encouraged to override this method to make use of their
-            scene partitioning scheme to more efficiently locate lights, and to eliminate lights
-            which may be occluded by world geometry.
-            If the list of lights is different to the list returned by
-            SceneManager::_getLightsAffectingFrustum before this method was called, then this
-            method should update that cached list and call SceneManager::_notifyLightsDirty to
-            mark that the internal light cache has changed.
-        */
-        virtual void findLightsAffectingFrustum(const Camera* camera);
-        /// Internal method for setting up materials for shadows
-        virtual void initShadowVolumeMaterials(void);
-        /// Internal method for creating shadow textures (texture-based shadows)
-        virtual void ensureShadowTexturesCreated();
-        /// Internal method for destroying shadow textures (texture-based shadows)
-        virtual void destroyShadowTextures(void);
-
-        typedef std::vector<InstanceManager*>      InstanceManagerVec;
-        InstanceManagerVec mDirtyInstanceManagers;
-        InstanceManagerVec mDirtyInstanceMgrsTmp;
-
-        /** Updates all instance managaers with dirty instance batches. @see _addDirtyInstanceManager */
-        void updateDirtyInstanceManagers(void);
-        
-        void _destroySceneNode(SceneNodeList::iterator it);
-    public:
-        //A render context, used to store internal data for pausing/resuming rendering
-        struct RenderContext
-        {
-            RenderQueue* renderQueue;   
-            Viewport* viewport;
-            Camera* camera;
-            CompositorChain* activeChain;
-            RenderSystem::RenderSystemContext* rsContext;
-        };
-
-        /** Pause rendering of the frame. This has to be called when inside a renderScene call
-            (Usually using a listener of some sort)
-        */
-        RenderContext* _pauseRendering();
-        /** Resume rendering of the frame. This has to be called after a _pauseRendering call
-        @param context The rendring context, as returned by the _pauseRendering call
-        */
-        void _resumeRendering(RenderContext* context);
-
-    protected:
-        /// Visibility mask used to show / hide objects
-        uint32 mVisibilityMask;
-        bool mFindVisibleObjects;
-
-        /** Render a group in the ordinary way */
-        void renderBasicQueueGroupObjects(RenderQueueGroup* pGroup,
-            QueuedRenderableCollection::OrganisationMode om);
-
-        /** Update the state of the global render queue splitting based on a shadow
-        option change. */
-        void updateRenderQueueSplitOptions(void);
-        /** Update the state of the render queue group splitting based on a shadow
-        option change. */
-        void updateRenderQueueGroupSplitOptions(RenderQueueGroup* group,
-            bool suppressShadows, bool suppressRenderState);
-
         /// Set up a scissor rectangle from a group of lights
         ClipResult buildAndSetScissor(const LightList& ll, const Camera* cam);
-        /// Update a scissor rectangle from a single light
-        void buildScissor(const Light* l, const Camera* cam, RealRect& rect);
         void resetScissor();
         /// Build a set of user clip planes from a single non-directional light
         ClipResult buildAndSetLightClip(const LightList& ll);
         void buildLightClip(const Light* l, PlaneList& planes);
         void resetLightClip();
         void checkCachedLightClippingInfo(bool forceScissorRectsInvalidation = false);
+
+        /// Visibility mask used to show / hide objects
+        uint32 mVisibilityMask;
+        bool mFindVisibleObjects;
 
         /// The active renderable visitor class - subclasses could override this
         SceneMgrQueuedRenderableVisitor* mActiveQueuedRenderableVisitor;
@@ -1067,12 +1010,15 @@ namespace Ogre {
 
         /// Whether to use camera-relative rendering
         bool mCameraRelativeRendering;
-        Affine3 mCachedViewMatrix;
 
         /// Last light sets
         uint32 mLastLightHash;
         /// Gpu params that need rebinding (mask of GpuParamVariability)
         uint16 mGpuParamsDirty;
+
+        /** Render a group in the ordinary way */
+        void renderBasicQueueGroupObjects(RenderQueueGroup* pGroup,
+            QueuedRenderableCollection::OrganisationMode om);
 
         void useLights(const LightList* lights, ushort limit);
         void bindGpuProgram(GpuProgram* prog);
@@ -1094,7 +1040,26 @@ namespace Ogre {
         typedef std::vector<EntityMaterialLodChangedEvent> EntityMaterialLodChangedEventList;
         EntityMaterialLodChangedEventList mEntityMaterialLodChangedEvents;
 
+        GlobalInstancingData mSchemeInstancingData;
     public:
+        //A render context, used to store internal data for pausing/resuming rendering
+        struct RenderContext
+        {
+            RenderQueue* renderQueue;
+            Viewport* viewport;
+            Camera* camera;
+            CompositorChain* activeChain;
+        };
+
+        /** Pause rendering of the frame. This has to be called when inside a renderScene call
+            (Usually using a listener of some sort)
+        */
+        RenderContext* _pauseRendering();
+        /** Resume rendering of the frame. This has to be called after a _pauseRendering call
+        @param context The rendring context, as returned by the _pauseRendering call
+        */
+        void _resumeRendering(RenderContext* context);
+
         /** Constructor.
         */
         SceneManager(const String& instanceName);
@@ -1103,6 +1068,18 @@ namespace Ogre {
         */
         virtual ~SceneManager();
 
+        /** Toggle sorting of lights for each renderable
+
+            By default, lights are sorted for each renderable based on their distance.
+            This allows having more than 8 lights affecting the scene.
+            However, the sorting is expensive and prevents the use of more efficient algorithms.
+
+            Disabling this option will make the lights be sorted only once per frame.
+            Also disables per-renderable light masks.
+         */
+        static void usePerRenderableLights(bool enabled) { msPerRenderableLights = enabled; }
+
+        static bool hasPerRenderableLights() { return msPerRenderableLights; }
 
         /** Mutex to protect the scene graph from simultaneous access from
             multiple threads.
@@ -1147,8 +1124,8 @@ namespace Ogre {
         /// @{
         /** Creates a camera to be managed by this scene manager.
 
-                This camera must be added to the scene at a later time using
-                the attachObject method of the SceneNode class.
+            This camera must be added to the scene at a later time using
+            the attachObject method of the SceneNode class.
             @param
                 name Name to give the new camera.
         */
@@ -1165,30 +1142,30 @@ namespace Ogre {
 
         /** Removes a camera from the scene.
 
-                This method removes a previously added camera from the scene.
-                The camera is deleted so the caller must ensure no references
-                to it's previous instance (e.g. in a SceneNode) are used.
+            This method removes a previously added camera from the scene.
+            The camera is deleted so the caller must ensure no references
+            to it's previous instance (e.g. in a SceneNode) are used.
             @param
                 cam Pointer to the camera to remove
         */
-        virtual void destroyCamera(Camera *cam);
+        void destroyCamera(Camera *cam);
 
         /** Removes a camera from the scene.
 
-                This method removes an camera from the scene based on the
-                camera's name rather than a pointer.
+            This method removes an camera from the scene based on the
+            camera's name rather than a pointer.
         */
-        virtual void destroyCamera(const String& name);
+        void destroyCamera(const String& name);
 
         /** Removes (and destroys) all cameras from the scene.
 
-                Some cameras are internal created to dealing with texture shadow,
-                their aren't supposed to destroy outside. So, while you are using
-                texture shadow, don't call this method, or you can set the shadow
-                technique other than texture-based, which will destroy all internal
-                created shadow cameras and textures.
+            Some cameras are internal created to dealing with texture shadow,
+            their aren't supposed to destroy outside. So, while you are using
+            texture shadow, don't call this method, or you can set the shadow
+            technique other than texture-based, which will destroy all internal
+            created shadow cameras and textures.
         */
-        virtual void destroyAllCameras(void);
+        void destroyAllCameras(void);
 
         /** Set whether to use camera-relative coordinates when rendering, ie
             to always place the camera at the origin and move the world around it.
@@ -1226,11 +1203,11 @@ namespace Ogre {
         /// @{
         /** Creates a light for use in the scene.
 
-                Lights can either be in a fixed position and independent of the
-                scene graph, or they can be attached to SceneNodes so they derive
-                their position from the parent node. Either way, they are created
-                using this method so that the SceneManager manages their
-                existence.
+            Lights can either be in a fixed position and independent of the
+            scene graph, or they can be attached to SceneNodes so they derive
+            their position from the parent node. Either way, they are created
+            using this method so that the SceneManager manages their
+            existence.
             @param
                 name The name of the new light, to identify it later.
         */
@@ -1259,7 +1236,7 @@ namespace Ogre {
         virtual Light* getLight(const String& name) const;
 
         /// @copydoc hasMovableObject()
-        virtual bool hasLight(const String& name) const;
+        virtual bool hasLight(const String& name) const { return hasMovableObject(name, MOT_LIGHT); }
 
         /** Retrieve a set of clipping planes for a given light. 
         */
@@ -1277,15 +1254,15 @@ namespace Ogre {
 
         /** Removes the light from the scene and destroys it.
 
-                Any pointers held to this light after calling this method will be invalid.
+            Any pointers held to this light after calling this method will be invalid.
         */
-        virtual void destroyLight(const String& name);
+        virtual void destroyLight(const String& name) { destroyMovableObject(name, MOT_LIGHT); }
 
         /// @overload
         void destroyLight(Light* light) { destroyMovableObject(light); }
         /** Removes and destroys all lights in the scene.
         */
-        virtual void destroyAllLights(void);
+        virtual void destroyAllLights(void) { destroyAllMovableObjectsByType(MOT_LIGHT); }
 
         /** Advanced method to increase the lights dirty counter due to lights having changed.
 
@@ -1315,10 +1292,11 @@ namespace Ogre {
         /** Populate a light list with an ordered set of the lights which are closest
         to the position specified.
 
-            Note that since directional lights have no position, they are always considered
-            closer than any point lights and as such will always take precedence.
-            The returned lights are those in the cached list of lights (i.e. those
-            returned by SceneManager::_getLightsAffectingFrustum) sorted by distance.
+        @note since directional lights have no position, they are always considered
+        closer than any point lights and as such will always take precedence.
+
+        The returned lights are those in the cached list of lights (i.e. those
+        returned by SceneManager::_getLightsAffectingFrustum) sorted by distance.
         @par
             The number of items in the list may exceed the maximum number of lights supported
             by the renderer, but the extraneous ones will never be used. In fact the limit will
@@ -1342,11 +1320,12 @@ namespace Ogre {
         /// @{
         /** Creates an instance of a SceneNode.
 
-                Note that this does not add the SceneNode to the scene hierarchy.
-                This method is for convenience, since it allows an instance to
-                be created for which the SceneManager is responsible for
-                allocating and releasing memory, which is convenient in complex
-                scenes.
+            @note this does not add the SceneNode to the scene hierarchy.
+
+            This method is for convenience, since it allows an instance to
+            be created for which the SceneManager is responsible for
+            allocating and releasing memory, which is convenient in complex
+            scenes.
             @par
                 To include the returned SceneNode in the scene, use the addChild
                 method of the SceneNode which is to be it's parent.
@@ -1356,10 +1335,10 @@ namespace Ogre {
                 If you wish to create a node with a specific name, call the alternative method
                 which takes a name parameter.
         */
-        virtual SceneNode* createSceneNode(void);
+        SceneNode* createSceneNode(void);
 
         /// @overload
-        virtual SceneNode* createSceneNode(const String& name);
+        SceneNode* createSceneNode(const String& name);
 
         /** Destroys a SceneNode.
 
@@ -1374,15 +1353,15 @@ namespace Ogre {
 
         /** Gets the SceneNode at the root of the scene hierarchy.
 
-                The entire scene is held as a hierarchy of nodes, which
-                allows things like relative transforms, general changes in
-                rendering state etc (See the SceneNode class for more info).
-                In this basic SceneManager class, the application using
-                Ogre is free to structure this hierarchy however it likes,
-                since it has no real significance apart from making transforms
-                relative to each node (more specialised subclasses will
-                provide utility methods for building specific node structures
-                e.g. loading a BSP tree).
+            The entire scene is held as a hierarchy of nodes, which
+            allows things like relative transforms, general changes in
+            rendering state etc (See the SceneNode class for more info).
+            In this basic SceneManager class, the application using
+            Ogre is free to structure this hierarchy however it likes,
+            since it has no real significance apart from making transforms
+            relative to each node (more specialised subclasses will
+            provide utility methods for building specific node structures
+            e.g. loading a BSP tree).
             @par
                 However, in all cases there is only ever one root node of
                 the hierarchy, and this method returns a pointer to it.
@@ -1422,17 +1401,9 @@ namespace Ogre {
         DebugDrawer* getDebugDrawer() const { return mDebugDrawer.get(); }
         /// @}
 
-        /** Prefab shapes available without loading a model.
-            @note
-                Minimal implementation at present.
-            @todo
-                Add more prefabs (teapots, teapots!!!)
-        */
-        enum PrefabType {
-            PT_PLANE,
-            PT_CUBE,
-            PT_SPHERE
-        };
+        static constexpr const char* PT_PLANE = "Prefab_Plane"; //!< XY plane with -100..100 extent, +Z normal and UVs
+        static constexpr const char* PT_CUBE = "Prefab_Cube"; //!< 100x100x100 cube centred at origin with normals and UVs
+        static constexpr const char* PT_SPHERE = "Prefab_Sphere"; //!< %Sphere with radius 50, around origin with normals UVs
         /// @name Entities
         /// @{
         /** Create an Entity (instance of a discrete mesh).
@@ -1466,33 +1437,21 @@ namespace Ogre {
         */
         Entity* createEntity(const MeshPtr& pMesh);
 
-        /** Create an Entity (instance of a discrete mesh) from a range of prefab shapes.
-            @param
-                entityName The name to be given to the entity (must be unique).
-            @param
-                ptype The prefab type.
-        */
-        Entity* createEntity(const String& entityName, PrefabType ptype);
-
-        /** Create an Entity (instance of a discrete mesh) from a range of prefab shapes, generating the name.
-            @param ptype The prefab type.
-        */
-        Entity* createEntity(PrefabType ptype);
         /// @copydoc getMovableObject()
         Entity* getEntity(const String& name) const;
         /// @copydoc hasMovableObject()
-        bool hasEntity(const String& name) const;
+        bool hasEntity(const String& name) const { return hasMovableObject(name, MOT_ENTITY); }
 
         /** Removes & destroys an Entity from the SceneManager.
         */
         void destroyEntity(MovableObject* ent) { destroyMovableObject(ent); }
 
         /// @overload
-        void destroyEntity(const String& name);
+        void destroyEntity(const String& name) { destroyMovableObject(name, MOT_ENTITY); }
 
         /** Removes & destroys all Entities.
         */
-        virtual void destroyAllEntities(void);
+        void destroyAllEntities(void) { destroyAllMovableObjectsByType(MOT_ENTITY); }
         /// @}
 
         /// @name Manual Objects
@@ -1510,16 +1469,16 @@ namespace Ogre {
         /// @copydoc getMovableObject()
         ManualObject* getManualObject(const String& name) const;
         /// @copydoc hasMovableObject()
-        bool hasManualObject(const String& name) const;
+        bool hasManualObject(const String& name) const { return hasMovableObject(name, MOT_MANUAL_OBJECT); }
 
         /** Removes & destroys a ManualObject from the SceneManager.
         */
         void destroyManualObject(MovableObject* obj) {  destroyMovableObject(obj); }
         /// @overload
-        void destroyManualObject(const String& name);
+        void destroyManualObject(const String& name) { return destroyMovableObject(name, MOT_MANUAL_OBJECT); }
         /** Removes & destroys all ManualObjects from the SceneManager.
         */
-        void destroyAllManualObjects(void);
+        void destroyAllManualObjects(void) { destroyAllMovableObjectsByType(MOT_MANUAL_OBJECT); }
         /// @}
 
         /// @name Screenspace Rectangles
@@ -1533,7 +1492,7 @@ namespace Ogre {
         /// @overload
         Rectangle2D* createScreenSpaceRect(bool includeTextureCoords = false);
         /// @copydoc hasMovableObject()
-        bool hasScreenSpaceRect(const String& name) const;
+        bool hasScreenSpaceRect(const String& name) const { return hasMovableObject(name, MOT_RECTANGLE2D); }
         /// @copydoc getMovableObject()
         Rectangle2D* getScreenSpaceRect(const String& name) const;
         /// @}
@@ -1553,16 +1512,16 @@ namespace Ogre {
         /// @copydoc getMovableObject()
         BillboardChain* getBillboardChain(const String& name) const;
         /// @copydoc hasMovableObject()
-        bool hasBillboardChain(const String& name) const;
+        bool hasBillboardChain(const String& name) const { return hasMovableObject(name, MOT_BILLBOARD_CHAIN); }
 
         /** Removes & destroys a BillboardChain from the SceneManager.
         */
         void destroyBillboardChain(MovableObject* obj) { destroyMovableObject(obj); }
         /// @overload
-        void destroyBillboardChain(const String& name);
+        void destroyBillboardChain(const String& name) { destroyMovableObject(name, MOT_BILLBOARD_CHAIN); }
         /** Removes & destroys all BillboardChains from the SceneManager.
         */
-        void destroyAllBillboardChains(void);
+        void destroyAllBillboardChains(void) { destroyAllMovableObjectsByType(MOT_BILLBOARD_CHAIN); }
         /** Create a RibbonTrail, an object which you can use to render
             a linked chain of billboards which follows one or more nodes.
         @param
@@ -1576,16 +1535,16 @@ namespace Ogre {
         /// @copydoc getMovableObject()
         RibbonTrail* getRibbonTrail(const String& name) const;
         /// @copydoc hasMovableObject()
-        bool hasRibbonTrail(const String& name) const;
+        bool hasRibbonTrail(const String& name) const { return hasMovableObject(name, MOT_RIBBON_TRAIL); }
 
         /** Removes & destroys a RibbonTrail from the SceneManager.
         */
         void destroyRibbonTrail(MovableObject* obj) { destroyMovableObject(obj); }
         /// @overload
-        void destroyRibbonTrail(const String& name);
+        void destroyRibbonTrail(const String& name) { destroyMovableObject(name, MOT_RIBBON_TRAIL); }
         /** Removes & destroys all RibbonTrails from the SceneManager.
         */
-        void destroyAllRibbonTrails(void);
+        void destroyAllRibbonTrails(void) { destroyAllMovableObjectsByType(MOT_RIBBON_TRAIL); }
         /// @}
 
         /// @name Particle System
@@ -1604,7 +1563,8 @@ namespace Ogre {
             subclasses, a ParticleSystem is not rendered until it is attached to a SceneNode. 
         @par
             This is probably the more useful particle system creation method since it does not require manual
-            setup of the system. Note that the initial quota is based on the template but may be changed later.
+            setup of the system.
+        @note the initial quota is based on the template but may be changed later.
         @param 
             name The name to give the new particle system instance.
         @param 
@@ -1641,16 +1601,16 @@ namespace Ogre {
         /// @copydoc getMovableObject()
         ParticleSystem* getParticleSystem(const String& name) const;
         /// @copydoc hasMovableObject()
-        bool hasParticleSystem(const String& name) const;
+        bool hasParticleSystem(const String& name) const { return hasMovableObject(name, MOT_PARTICLE_SYSTEM); }
 
         /** Removes & destroys a ParticleSystem from the SceneManager.
         */
         void destroyParticleSystem(MovableObject* obj) { destroyMovableObject(obj); }
         /// @overload
-        void destroyParticleSystem(const String& name);
+        void destroyParticleSystem(const String& name) { destroyMovableObject(name, MOT_PARTICLE_SYSTEM); }
         /** Removes & destroys all ParticleSystems from the SceneManager.
         */
-        void destroyAllParticleSystems(void);
+        void destroyAllParticleSystems(void) { destroyAllMovableObjectsByType(MOT_PARTICLE_SYSTEM); }
         /// @}
 
         /** Empties the entire scene, including all SceneNodes, Entities, Lights,
@@ -1662,15 +1622,15 @@ namespace Ogre {
 
         /** Sets the ambient light level to be used for the scene.
 
-                This sets the colour and intensity of the ambient light in the scene, i.e. the
-                light which is 'sourceless' and illuminates all objects equally.
-                The colour of an object is affected by a combination of the light in the scene,
-                and the amount of light that object reflects (in this case based on the Material::ambient
-                property).
+            This sets the colour and intensity of the ambient light in the scene, i.e. the
+            light which is 'sourceless' and illuminates all objects equally.
+            The colour of an object is affected by a combination of the light in the scene,
+            and the amount of light that object reflects (in this case based on the Material::ambient
+            property).
 
-                By default the ambient light in the scene is ColourValue::Black, i.e. no ambient light. This
-                means that any objects rendered with a Material which has lighting enabled (see Material::setLightingEnabled)
-                will not be visible unless you have some dynamic lights in your scene.
+            By default the ambient light in the scene is ColourValue::Black, i.e. no ambient light. This
+            means that any objects rendered with a Material which has lighting enabled (see Material::setLightingEnabled)
+            will not be visible unless you have some dynamic lights in your scene.
         */
         void setAmbientLight(const ColourValue& colour);
 
@@ -1683,14 +1643,14 @@ namespace Ogre {
         /** Sets the source of the 'world' geometry, i.e. the large, mainly static geometry
             making up the world e.g. rooms, landscape etc.
 
-                Depending on the type of SceneManager (subclasses will be specialised
-                for particular world geometry types) you have requested via the Root or
-                SceneManagerEnumerator classes, you can pass a filename to this method and it
-                will attempt to load the world-level geometry for use. If you try to load
-                an inappropriate type of world data an exception will be thrown. The default
-                SceneManager cannot handle any sort of world geometry and so will always
-                throw an exception. However subclasses like BspSceneManager can load
-                particular types of world geometry e.g. "q3dm1.bsp".
+            Depending on the type of SceneManager (subclasses will be specialised
+            for particular world geometry types) you have requested via the Root or
+            SceneManagerEnumerator classes, you can pass a filename to this method and it
+            will attempt to load the world-level geometry for use. If you try to load
+            an inappropriate type of world data an exception will be thrown. The default
+            SceneManager cannot handle any sort of world geometry and so will always
+            throw an exception. However subclasses like BspSceneManager can load
+            particular types of world geometry e.g. "q3dm1.bsp".
         */
         virtual void setWorldGeometry(const String& filename);
 
@@ -1731,10 +1691,10 @@ namespace Ogre {
 
         /** Asks the SceneManager to provide a suggested viewpoint from which the scene should be viewed.
 
-                Typically this method returns the origin unless a) world geometry has been loaded using
-                SceneManager::setWorldGeometry and b) that world geometry has suggested 'start' points.
-                If there is more than one viewpoint which the scene manager can suggest, it will always suggest
-                the first one unless the random parameter is true.
+            Typically this method returns the origin unless a) world geometry has been loaded using
+            SceneManager::setWorldGeometry and b) that world geometry has suggested 'start' points.
+            If there is more than one viewpoint which the scene manager can suggest, it will always suggest
+            the first one unless the random parameter is true.
             @param
                 random If true, and there is more than one possible suggestion, a random one will be used. If false
                 the same one will always be suggested.
@@ -1817,21 +1777,21 @@ namespace Ogre {
 
         /** Internal method for updating the scene graph ie the tree of SceneNode instances managed by this class.
 
-                This must be done before issuing objects to the rendering pipeline, since derived transformations from
-                parent nodes are not updated until required. This SceneManager is a basic implementation which simply
-                updates all nodes from the root. This ensures the scene is up to date but requires all the nodes
-                to be updated even if they are not visible. Subclasses could trim this such that only potentially visible
-                nodes are updated.
+            This must be done before issuing objects to the rendering pipeline, since derived transformations from
+            parent nodes are not updated until required. This SceneManager is a basic implementation which simply
+            updates all nodes from the root. This ensures the scene is up to date but requires all the nodes
+            to be updated even if they are not visible. Subclasses could trim this such that only potentially visible
+            nodes are updated.
         */
         virtual void _updateSceneGraph(Camera* cam);
 
         /** Internal method which parses the scene to find visible objects to render.
 
-                If you're implementing a custom scene manager, this is the most important method to
-                override since it's here you can apply your custom world partitioning scheme. Once you
-                have added the appropriate objects to the render queue, you can let the default
-                SceneManager objects _renderVisibleObjects handle the actual rendering of the objects
-                you pick.
+            If you're implementing a custom scene manager, this is the most important method to
+            override since it's here you can apply your custom world partitioning scheme. Once you
+            have added the appropriate objects to the render queue, you can let the default
+            SceneManager objects _renderVisibleObjects handle the actual rendering of the objects
+            you pick.
             @par
                 Any visible objects will be added to a rendering queue, which is indexed by material in order
                 to ensure objects with the same material are rendered together to minimise render state changes.
@@ -1843,16 +1803,16 @@ namespace Ogre {
 
         /** Sends visible objects found in _findVisibleObjects to the rendering engine.
         */
-        void _renderVisibleObjects(void) { renderVisibleObjectsDefaultSequence(); }
+        void _renderVisibleObjects(void);
 
         /** Prompts the class to send its contents to the renderer.
 
-                This method prompts the scene manager to send the
-                contents of the scene it manages to the rendering
-                pipeline, possibly preceded by some sorting, culling
-                or other scene management tasks. Note that this method is not normally called
-                directly by the user application; it is called automatically
-                by the Ogre rendering loop.
+            This method prompts the scene manager to send the
+            contents of the scene it manages to the rendering
+            pipeline, possibly preceded by some sorting, culling
+            or other scene management tasks. Note that this method is not normally called
+            directly by the user application; it is called automatically
+            by the Ogre rendering loop.
             @param camera Pointer to a camera from whose viewpoint the scene is to
                 be rendered.
             @param vp The target viewport
@@ -1862,9 +1822,9 @@ namespace Ogre {
 
         /** Notifies the scene manager of its destination render system
 
-                Called automatically by RenderSystem::addSceneManager
-                this method simply notifies the manager of the render
-                system to which its output must be directed.
+            Called automatically by RenderSystem::addSceneManager
+            this method simply notifies the manager of the render
+            system to which its output must be directed.
             @param
                 sys Pointer to the RenderSystem subclass to be used as a render target.
         */
@@ -1872,34 +1832,47 @@ namespace Ogre {
 
         /** Notifies the scene manager that hardware resources were lost
 
-                Called automatically by RenderSystem if hardware resources
-                were lost and can not be restored using some internal mechanism.
-                Among affected resources are manual meshes without loaders, 
-                manual textures without loaders, ManualObjects, etc.
+            Called automatically by RenderSystem if hardware resources
+            were lost and can not be restored using some internal mechanism.
+            Among affected resources are manual meshes without loaders,
+            manual textures without loaders, ManualObjects, etc.
         */
         void _releaseManualHardwareResources();
 
         /** Notifies the scene manager that hardware resources should be restored
 
-                Called automatically by RenderSystem if hardware resources
-                were lost and can not be restored using some internal mechanism.
-                Among affected resources are manual meshes without loaders, 
-                manual textures without loaders, ManualObjects, etc.
+            Called automatically by RenderSystem if hardware resources
+            were lost and can not be restored using some internal mechanism.
+            Among affected resources are manual meshes without loaders,
+            manual textures without loaders, ManualObjects, etc.
         */
         void _restoreManualHardwareResources();
 
         /// @name Sky Rendering
         /// @{
+        /** Enables / disables a 'sky' */
+        void setSkyRenderingEnabled(bool enable)
+        {
+            if (mSkyRenderer)
+                mSkyRenderer->setEnabled(enable);
+        }
+
+        /** Return whether a sky is enabled */
+        bool isSkyRenderingEnabled(void) const { return mSkyRenderer && mSkyRenderer->mEnabled; }
+
+        /** Get the sky node, if enabled. */
+        SceneNode* getSkyNode(void) const { return mSkyRenderer ? mSkyRenderer->mSceneNode : NULL; }
+
         /** Enables / disables a 'sky plane' i.e. a plane at constant
             distance from the camera representing the sky.
 
-                You can create sky planes yourself using the standard mesh and
-                entity methods, but this creates a plane which the camera can
-                never get closer or further away from - it moves with the camera.
-                (NB you could create this effect by creating a world plane which
-                was attached to the same SceneNode as the Camera too, but this
-                would only apply to a single camera whereas this plane applies to
-                any camera using this scene manager).
+            You can create sky planes yourself using the standard mesh and
+            entity methods, but this creates a plane which the camera can
+            never get closer or further away from - it moves with the camera.
+            (NB you could create this effect by creating a world plane which
+            was attached to the same SceneNode as the Camera too, but this
+            would only apply to a single camera whereas this plane applies to
+            any camera using this scene manager).
             @note
                 To apply scaling, scrolls etc to the sky texture(s) you
                 should use the TextureUnitState class methods.
@@ -1957,28 +1930,34 @@ namespace Ogre {
             int xsegments = 1, int ysegments = 1, 
             const String& groupName = ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
 
-        /** Enables / disables a 'sky plane' */
-        void setSkyPlaneEnabled(bool enable) { mSkyPlane.setEnabled(enable); }
+        /// @deprecated use setSkyRenderingEnabled
+        OGRE_DEPRECATED void setSkyPlaneEnabled(bool enable) { setSkyRenderingEnabled(enable); }
 
-        /** Return whether a key plane is enabled */
-        bool isSkyPlaneEnabled(void) const { return mSkyPlane.mEnabled; }
+        /// @deprecated use isSkyRenderingEnabled
+        OGRE_DEPRECATED bool isSkyPlaneEnabled(void) const { return isSkyRenderingEnabled(); }
 
-        /** Get the sky plane node, if enabled. */
-        SceneNode* getSkyPlaneNode(void) const { return mSkyPlane.mSceneNode; }
+        /// @deprecated use getSkyNode
+        OGRE_DEPRECATED SceneNode* getSkyPlaneNode(void) const { return getSkyNode(); }
 
-        /** Get the parameters used to construct the SkyPlane, if any **/
-        const SkyPlaneGenParameters& getSkyPlaneGenParameters(void) const { return mSkyPlane.mSkyPlaneGenParameters; }
+        /// @deprecated use do not use
+        OGRE_DEPRECATED SkyPlaneGenParameters getSkyPlaneGenParameters(void) const
+        {
+            if (auto skyPlane = dynamic_cast<SkyPlaneRenderer*>(mSkyRenderer.get()))
+                return skyPlane->mSkyPlaneGenParameters;
+
+            return SkyPlaneGenParameters{};
+        }
 
         /** Enables / disables a 'sky box' i.e. a 6-sided box at constant
             distance from the camera representing the sky.
 
-                You could create a sky box yourself using the standard mesh and
-                entity methods, but this creates a plane which the camera can
-                never get closer or further away from - it moves with the camera.
-                (NB you could create this effect by creating a world box which
-                was attached to the same SceneNode as the Camera too, but this
-                would only apply to a single camera whereas this skybox applies
-                to any camera using this scene manager).
+            You could create a sky box yourself using the standard mesh and
+            entity methods, but this creates a plane which the camera can
+            never get closer or further away from - it moves with the camera.
+            (NB you could create this effect by creating a world box which
+            was attached to the same SceneNode as the Camera too, but this
+            would only apply to a single camera whereas this skybox applies
+            to any camera using this scene manager).
             @par
                 The material you use for the skybox can either contain layers
                 which are single textures, or they can be cubic textures, i.e.
@@ -2021,31 +2000,37 @@ namespace Ogre {
             uint8 renderQueue = RENDER_QUEUE_SKIES_EARLY, const Quaternion& orientation = Quaternion::IDENTITY,
             const String& groupName = ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
 
-        /** Enables / disables a 'sky box' */
-        void setSkyBoxEnabled(bool enable) { mSkyBox.setEnabled(enable); }
+        /// @deprecated use setSkyRenderingEnabled
+        OGRE_DEPRECATED void setSkyBoxEnabled(bool enable) { setSkyRenderingEnabled(enable); }
 
-        /** Return whether a skybox is enabled */
-        bool isSkyBoxEnabled(void) const { return mSkyBox.mEnabled; }
+        /// @deprecated use isSkyRenderingEnabled
+        OGRE_DEPRECATED bool isSkyBoxEnabled(void) const { return isSkyRenderingEnabled(); }
 
-        /** Get the skybox node, if enabled. */
-        SceneNode* getSkyBoxNode(void) const { return mSkyBox.mSceneNode; }
+        /// @deprecated use getSkyNode
+        OGRE_DEPRECATED SceneNode* getSkyBoxNode(void) const { return getSkyNode(); }
 
-        /** Get the parameters used to generate the current SkyBox, if any */
-        const SkyBoxGenParameters& getSkyBoxGenParameters(void) const { return mSkyBox.mSkyBoxGenParameters; }
+        /// @deprecated use do not use
+        OGRE_DEPRECATED SkyBoxGenParameters getSkyBoxGenParameters(void) const
+        {
+            if (auto skyBox = dynamic_cast<SkyBoxRenderer*>(mSkyRenderer.get()))
+                return skyBox->mSkyBoxGenParameters;
+
+            return SkyBoxGenParameters{};
+        }
 
         /** Enables / disables a 'sky dome' i.e. an illusion of a curved sky.
 
-                A sky dome is actually formed by 5 sides of a cube, but with
-                texture coordinates generated such that the surface appears
-                curved like a dome. Sky domes are appropriate where you need a
-                realistic looking sky where the scene is not going to be
-                'fogged', and there is always a 'floor' of some sort to prevent
-                the viewer looking below the horizon (the distortion effect below
-                the horizon can be pretty horrible, and there is never anything
-                directly below the viewer). If you need a complete wrap-around
-                background, use the setSkyBox method instead. You can actually
-                combine a sky box and a sky dome if you want, to give a positional
-                backdrop with an overlaid curved cloud layer.
+            A sky dome is actually formed by 5 sides of a cube, but with
+            texture coordinates generated such that the surface appears
+            curved like a dome. Sky domes are appropriate where you need a
+            realistic looking sky where the scene is not going to be
+            'fogged', and there is always a 'floor' of some sort to prevent
+            the viewer looking below the horizon (the distortion effect below
+            the horizon can be pretty horrible, and there is never anything
+            directly below the viewer). If you need a complete wrap-around
+            background, use the setSkyBox method instead. You can actually
+            combine a sky box and a sky dome if you want, to give a positional
+            backdrop with an overlaid curved cloud layer.
             @par
                 Sky domes work well with 2D repeating textures like clouds. You
                 can change the apparent 'curvature' of the sky depending on how
@@ -2104,26 +2089,32 @@ namespace Ogre {
             int xsegments = 16, int ysegments = 16, int ysegments_keep = -1,
             const String& groupName = ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
 
-        /** Enables / disables a 'sky dome' */
-        void setSkyDomeEnabled(bool enable) { mSkyDome.setEnabled(enable); }
+        /// @deprecated use setSkyRenderingEnabled
+        OGRE_DEPRECATED void setSkyDomeEnabled(bool enable) { setSkyRenderingEnabled(enable); }
 
-        /** Return whether a skydome is enabled */
-        bool isSkyDomeEnabled(void) const { return mSkyDome.mEnabled; }
+        /// @deprecated use isSkyRenderingEnabled
+        OGRE_DEPRECATED bool isSkyDomeEnabled(void) const { return isSkyRenderingEnabled(); }
 
-        /** Get the sky dome node, if enabled. */
-        SceneNode* getSkyDomeNode(void) const { return mSkyDome.mSceneNode; }
+        /// @deprecated use getSkyNode
+        OGRE_DEPRECATED SceneNode* getSkyDomeNode(void) const { return getSkyNode(); }
 
-        /** Get the parameters used to generate the current SkyDome, if any */
-        const SkyDomeGenParameters& getSkyDomeGenParameters(void) const { return mSkyDome.mSkyDomeGenParameters; }
+        /// @deprecated do not use
+        OGRE_DEPRECATED SkyDomeGenParameters getSkyDomeGenParameters(void) const
+        {
+            if (auto skyDome = dynamic_cast<SkyDomeRenderer*>(mSkyRenderer.get()))
+                return skyDome->mSkyDomeGenParameters;
+
+            return SkyDomeGenParameters{};
+        }
         /// @}
 
         /// @name Fogging
         /// @{
         /** Sets the fogging mode applied to the scene.
 
-                This method sets up the scene-wide fogging effect. These settings
-                apply to all geometry rendered, UNLESS the material with which it
-                is rendered has it's own fog settings (see Material::setFog).
+            This method sets up the scene-wide fogging effect. These settings
+            apply to all geometry rendered, UNLESS the material with which it
+            is rendered has it's own fog settings (see Material::setFog).
             @param
                 mode Set up the mode of fog as described in the FogMode
                 enum, or set to FOG_NONE to turn off.
@@ -2172,18 +2163,14 @@ namespace Ogre {
         /// @{
         /** Creates a new BillboardSet for use with this scene manager.
 
-                This method creates a new BillboardSet which is registered with
-                the SceneManager. The SceneManager will destroy this object when
-                it shuts down or when the SceneManager::clearScene method is
-                called, so the caller does not have to worry about destroying
-                this object (in fact, it definitely should not do this).
-            @par
-                See the BillboardSet documentations for full details of the
-                returned class.
+            This method creates a new BillboardSet which is registered with
+            the SceneManager. The SceneManager will destroy this object when
+            it shuts down or when the SceneManager::clearScene method is
+            called, so the caller does not have to worry about destroying
+            this object (in fact, it definitely should not do this).
+
             @param
                 poolSize The initial size of the pool of billboards (see BillboardSet for more information)
-            @see
-                BillboardSet
         */
         BillboardSet* createBillboardSet(unsigned int poolSize = 20);
 
@@ -2200,18 +2187,18 @@ namespace Ogre {
         BillboardSet* getBillboardSet(const String& name) const;
         /** Returns whether a billboardset with the given name exists.
         */
-        bool hasBillboardSet(const String& name) const;
+        bool hasBillboardSet(const String& name) const { return hasMovableObject(name, MOT_BILLBOARD_SET); }
 
         /** Removes & destroys an BillboardSet from the SceneManager.
         */
         void destroyBillboardSet(MovableObject* set) { destroyMovableObject(set); }
 
         /// @overload
-        void destroyBillboardSet(const String& name);
+        void destroyBillboardSet(const String& name) { destroyMovableObject(name, MOT_BILLBOARD_SET); }
 
         /** Removes & destroys all BillboardSets.
         */
-        void destroyAllBillboardSets(void);
+        void destroyAllBillboardSets(void) { destroyAllMovableObjectsByType(MOT_BILLBOARD_SET); }
         /// @}
 
         typedef MapIterator<AnimationList> AnimationIterator;
@@ -2237,28 +2224,21 @@ namespace Ogre {
             A single animation can affect multiple Node objects (each AnimationTrack affects a single Node).
             In addition, through animation blending a single Node can be affected by multiple animations,
             although this is more useful when performing skeletal animation (see Skeleton::createAnimation).
-        @par
-            Note that whilst it uses the same classes, the animations created here are kept separate from the
+        @note whilst it uses the same classes, the animations created here are kept separate from the
             skeletal animations of meshes (each Skeleton owns those animations).
-        @param name The name of the animation, must be unique within this SceneManager.
-        @param length The total length of the animation.
-        */
-        Animation* createAnimation(const String& name, Real length);
 
-        /** Looks up an Animation object previously created with createAnimation. 
-        @note Throws an exception if the named instance does not exist
+        @copydetails AnimationContainer::createAnimation
         */
-        Animation* getAnimation(const String& name) const;
-        /** Returns whether an animation with the given name exists.
-        */
-        bool hasAnimation(const String& name) const;
+        Animation* createAnimation(const String& name, Real length) override;
 
-        /** Destroys an Animation. 
 
-            You should ensure that none of your code is referencing this animation objects since the 
-            memory will be freed.
-        */
-        void destroyAnimation(const String& name);
+        Animation* getAnimation(const String& name) const override;
+        bool hasAnimation(const String& name) const override;
+        uint16 getNumAnimations(void) const override { return static_cast<uint16>(mAnimationsList.size()); }
+        Animation* getAnimation(unsigned short index) const override;
+        void removeAnimation(const String& name) override;
+
+        void destroyAnimation(const String& name) { removeAnimation(name); }
 
         /** Removes all animations created using this SceneManager. */
         void destroyAllAnimations(void);
@@ -2556,7 +2536,7 @@ namespace Ogre {
         void destroyQuery(SceneQuery* query);
         /// @}
 
-        /// @name Shadow Setup
+        /// @name Generic Shadows Config
         /// @{
         /** Sets the general shadow technique to be used in this scene.
 
@@ -2593,22 +2573,17 @@ namespace Ogre {
         void setShadowTechnique(ShadowTechnique technique);
         
         /** Gets the current shadow technique. */
-        ShadowTechnique getShadowTechnique(void) const { return mShadowRenderer.mShadowTechnique; }
-
-        /** Enables / disables the rendering of debug information for shadows. */
-        void setShowDebugShadows(bool debug) { mShadowRenderer.mDebugShadows = debug; }
-        /** Are debug shadows shown? */
-        bool getShowDebugShadows(void ) const { return mShadowRenderer.mDebugShadows; }
+        ShadowTechnique getShadowTechnique(void) const { return mShadowTechnique; }
 
         /** Set the colour used to modulate areas in shadow. 
-        @remarks This is only applicable for shadow techniques which involve 
+        This is only applicable for shadow techniques which involve
             darkening the area in shadow, as opposed to masking out the light. 
             This colour provided is used as a modulative value to darken the
             areas.
         */
-        void setShadowColour(const ColourValue& colour) { mShadowRenderer.setShadowColour(colour); }
+        void setShadowColour(const ColourValue& colour);
         /** Get the colour used to modulate areas in shadow. 
-        @remarks This is only applicable for shadow techniques which involve 
+        This is only applicable for shadow techniques which involve
         darkening the area in shadow, as opposed to masking out the light. 
         This colour provided is used as a modulative value to darken the
         areas.
@@ -2629,30 +2604,34 @@ namespace Ogre {
         /** Gets the distance a shadow volume is extruded for a directional light.
         */
         Real getShadowDirectionalLightExtrusionDistance(void) const;
-        /** Sets the default maximum distance away from the camera that shadows
-        will be visible. You have to call this function before you create lights
-        or the default distance of zero will be used.
 
-        Shadow techniques can be expensive, therefore it is a good idea
-        to limit them to being rendered close to the camera if possible,
-        and to skip the expense of rendering shadows for distance objects.
-        This method allows you to set the distance at which shadows will no
-        longer be rendered.
-        @note
-        Each shadow technique can interpret this subtely differently.
-        For example, one technique may use this to eliminate casters,
-        another might use it to attenuate the shadows themselves.
-        You should tweak this value to suit your chosen shadow technique
-        and scene setup.
-        */
-        void setShadowFarDistance(Real distance);
-        /** Gets the default maximum distance away from the camera that shadows
-        will be visible.
-        */
-        Real getShadowFarDistance(void) const
-        { return mShadowRenderer.mDefaultShadowFarDist; }
-        Real getShadowFarDistanceSquared(void) const
-        { return mShadowRenderer.mDefaultShadowFarDistSquared; }
+        /** Is there a stencil shadow based shadowing technique in use? */
+        bool isShadowTechniqueStencilBased(void) const
+        { return (mShadowTechnique & SHADOWDETAILTYPE_STENCIL) != 0; }
+        /** Is there a texture shadow based shadowing technique in use? */
+        bool isShadowTechniqueTextureBased(void) const
+        { return (mShadowTechnique & SHADOWDETAILTYPE_TEXTURE) != 0; }
+        /** Is there a modulative shadowing technique in use? */
+        bool isShadowTechniqueModulative(void) const
+        { return (mShadowTechnique & SHADOWDETAILTYPE_MODULATIVE) != 0; }
+        /** Is there an additive shadowing technique in use? */
+        bool isShadowTechniqueAdditive(void) const
+        { return (mShadowTechnique & SHADOWDETAILTYPE_ADDITIVE) != 0; }
+        /** Is the shadow technique integrated into primary materials? */
+        bool isShadowTechniqueIntegrated(void) const
+        { return (mShadowTechnique & SHADOWDETAILTYPE_INTEGRATED) != 0; }
+        /** Is there any shadowing technique in use? */
+        bool isShadowTechniqueInUse(void) const
+        { return mShadowTechnique != SHADOWTYPE_NONE; }
+        /// @}
+
+        /// @name Stencil Shadows Config
+        /// @{
+
+        /** Enables / disables the rendering of debug information for shadows. */
+        void setShowDebugShadows(bool debug) { mStencilShadowRenderer.mDebugShadows = debug; }
+        /** Are debug shadows shown? */
+        bool getShowDebugShadows(void ) const { return mStencilShadowRenderer.mDebugShadows; }
 
         /** Sets the maximum size of the index buffer used to render shadow
             primitives.
@@ -2681,12 +2660,7 @@ namespace Ogre {
         */
         void setShadowIndexBufferSize(size_t size);
         /// Get the size of the shadow index buffer
-        size_t getShadowIndexBufferSize(void) const { return mShadowRenderer.mShadowIndexBufferSize; }
-        /** Get the shadow camera setup in use for all lights which don't have
-            their own shadow camera setup.
-        @see ShadowCameraSetup
-        */
-        const ShadowCameraSetupPtr& getShadowCameraSetup() const;
+        size_t getShadowIndexBufferSize(void) const { return mStencilShadowRenderer.mShadowIndexBufferSize; }
 
         /** Sets whether we should use an infinite camera far plane
             when rendering stencil shadows.
@@ -2719,44 +2693,51 @@ namespace Ogre {
             vertex program capable cards on Direct3D7) does not
             support it</LI>
             <LI>Direct3D on GeForce3 and GeForce4 Ti does not seem to support
-            infinite projection<LI>
+            infinite projection</LI>
             </UL>
             Therefore in the RenderSystem implementation, we may veto the use
             of an infinite far plane based on these heuristics.
         */
         void setShadowUseInfiniteFarPlane(bool enable) {
-            mShadowRenderer.mShadowUseInfiniteFarPlane = enable; }
+            mStencilShadowRenderer.mShadowUseInfiniteFarPlane = enable; }
 
-        /** Is there a stencil shadow based shadowing technique in use? */
-        bool isShadowTechniqueStencilBased(void) const
-        { return (mShadowRenderer.mShadowTechnique & SHADOWDETAILTYPE_STENCIL) != 0; }
-        /** Is there a texture shadow based shadowing technique in use? */
-        bool isShadowTechniqueTextureBased(void) const
-        { return (mShadowRenderer.mShadowTechnique & SHADOWDETAILTYPE_TEXTURE) != 0; }
-        /** Is there a modulative shadowing technique in use? */
-        bool isShadowTechniqueModulative(void) const
-        { return (mShadowRenderer.mShadowTechnique & SHADOWDETAILTYPE_MODULATIVE) != 0; }
-        /** Is there an additive shadowing technique in use? */
-        bool isShadowTechniqueAdditive(void) const
-        { return (mShadowRenderer.mShadowTechnique & SHADOWDETAILTYPE_ADDITIVE) != 0; }
-        /** Is the shadow technique integrated into primary materials? */
-        bool isShadowTechniqueIntegrated(void) const
-        { return (mShadowRenderer.mShadowTechnique & SHADOWDETAILTYPE_INTEGRATED) != 0; }
-        /** Is there any shadowing technique in use? */
-        bool isShadowTechniqueInUse(void) const
-        { return mShadowRenderer.mShadowTechnique != SHADOWTYPE_NONE; }
         /** Sets whether when using a built-in additive shadow mode, user clip
             planes should be used to restrict light rendering.
         */
-        void setShadowUseLightClipPlanes(bool enabled) { mShadowRenderer.mShadowAdditiveLightClip = enabled; }
+        void setShadowUseLightClipPlanes(bool enabled) { mStencilShadowRenderer.mShadowAdditiveLightClip = enabled; }
         /** Gets whether when using a built-in additive shadow mode, user clip
         planes should be used to restrict light rendering.
         */
-        bool getShadowUseLightClipPlanes() const { return mShadowRenderer.mShadowAdditiveLightClip; }
+        bool getShadowUseLightClipPlanes() const { return mStencilShadowRenderer.mShadowAdditiveLightClip; }
         /// @}
 
-        /// @name Shadow Texture Config
+        /// @name Texture Shadows Config
         /// @{
+
+        /** Sets the default maximum distance away from the camera that shadows
+        will be visible. You have to call this function before you create lights
+        or the default distance of zero will be used.
+
+        Shadow techniques can be expensive, therefore it is a good idea
+        to limit them to being rendered close to the camera if possible,
+        and to skip the expense of rendering shadows for distance objects.
+        This method allows you to set the distance at which shadows will no
+        longer be rendered.
+        @note
+        Each shadow technique can interpret this subtely differently.
+        For example, one technique may use this to eliminate casters,
+        another might use it to attenuate the shadows themselves.
+        You should tweak this value to suit your chosen shadow technique
+        and scene setup.
+        */
+        void setShadowFarDistance(Real distance);
+        /** Gets the default maximum distance away from the camera that shadows
+        will be visible.
+        */
+        Real getShadowFarDistance(void) const
+        { return mTextureShadowRenderer.mDefaultShadowFarDist; }
+        Real getShadowFarDistanceSquared(void) const
+        { return mTextureShadowRenderer.mDefaultShadowFarDistSquared; }
 
         /// Method for preparing shadow textures ready for use in a regular render
         /// Do not call manually unless before frame start or rendering is paused
@@ -2768,10 +2749,10 @@ namespace Ogre {
             The larger the shadow texture, the better the detail on 
             texture based shadows, but obviously this takes more memory.
             The default size is 512. Sizes must be a power of 2.
-        @note This is the simple form, see setShadowTextureConfig for the more 
+        @note This is the simple form, see @ref setShadowTextureConfig for the more
             complex form.
         */
-        void setShadowTextureSize(unsigned short size) { mShadowRenderer.setShadowTextureSize(size); }
+        void setShadowTextureSize(unsigned short size) { mTextureShadowRenderer.setShadowTextureSize(size); }
 
         /** Set the detailed configuration for a shadow texture.
         @param shadowIndex The index of the texture to configure, must be < the
@@ -2785,7 +2766,7 @@ namespace Ogre {
         void setShadowTextureConfig(size_t shadowIndex, uint16 width, uint16 height, PixelFormat format,
                                     uint16 fsaa = 0, uint16 depthBufferPoolId = 1)
         {
-            mShadowRenderer.setShadowTextureConfig(shadowIndex, width, height, format, fsaa, depthBufferPoolId);
+            mTextureShadowRenderer.setShadowTextureConfig(shadowIndex, width, height, format, fsaa, depthBufferPoolId);
         }
         /** Set the detailed configuration for a shadow texture.
         @param shadowIndex The index of the texture to configure, must be < the
@@ -2794,37 +2775,37 @@ namespace Ogre {
         */
         void setShadowTextureConfig(size_t shadowIndex, const ShadowTextureConfig& config)
         {
-            mShadowRenderer.setShadowTextureConfig(shadowIndex, config);
+            mTextureShadowRenderer.setShadowTextureConfig(shadowIndex, config);
         }
 
         /** Get the current shadow texture settings. */
-        const ShadowTextureConfigList& getShadowTextureConfigList() const { return mShadowRenderer.mShadowTextureConfigList; }
+        const ShadowTextureConfigList& getShadowTextureConfigList() const { return mTextureShadowRenderer.mShadowTextureConfigList; }
 
         /// @deprecated use getShadowTextureConfigList
         OGRE_DEPRECATED ConstShadowTextureConfigIterator getShadowTextureConfigIterator() const;
 
         /** Set the pixel format of the textures used for texture-based shadows.
 
-            By default, a colour texture is used (PF_X8R8G8B8) for texture shadows,
+            By default, a colour texture is used (@ref PF_BYTE_RGBA) for texture shadows,
             but if you want to use more advanced texture shadow types you can 
             alter this. If you do, you will have to also call
             setShadowTextureCasterMaterial and setShadowTextureReceiverMaterial
             to provide shader-based materials to use these customised shadow
             texture formats.
-        @note This is the simple form, see setShadowTextureConfig for the more 
+        @note This is the simple form, see @ref setShadowTextureConfig for the more
             complex form.
         */
         void setShadowTexturePixelFormat(PixelFormat fmt)
         {
-            mShadowRenderer.setShadowTexturePixelFormat(fmt);
+            mTextureShadowRenderer.setShadowTexturePixelFormat(fmt);
         }
         /** Set the level of multisample AA of the textures used for texture-based shadows.
 
             By default, the level of multisample AA is zero.
-        @note This is the simple form, see setShadowTextureConfig for the more 
+        @note This is the simple form, see @ref setShadowTextureConfig for the more
             complex form.
         */
-        void setShadowTextureFSAA(unsigned short fsaa) { mShadowRenderer.setShadowTextureFSAA(fsaa); }
+        void setShadowTextureFSAA(unsigned short fsaa) { mTextureShadowRenderer.setShadowTextureFSAA(fsaa); }
 
         /** Set the number of textures allocated for texture-based shadows.
 
@@ -2833,10 +2814,10 @@ namespace Ogre {
             shadows at the same time. You can increase this number in order to 
             make this more flexible, but be aware of the texture memory it will use.
         */
-        void setShadowTextureCount(size_t count) { mShadowRenderer.setShadowTextureCount(count); }
+        void setShadowTextureCount(size_t count) { mTextureShadowRenderer.setShadowTextureCount(count); }
 
         /// @deprecated use getShadowTextureConfigList
-        OGRE_DEPRECATED size_t getShadowTextureCount(void) const {return mShadowRenderer.mShadowTextureConfigList.size(); }
+        OGRE_DEPRECATED size_t getShadowTextureCount(void) const {return mTextureShadowRenderer.mShadowTextureConfigList.size(); }
 
         /** Set the number of shadow textures a light type uses.
 
@@ -2845,25 +2826,36 @@ namespace Ogre {
         @note
             This feature only works with the Integrated shadow technique.
             Also remember to increase the total number of shadow textures you request
-            appropriately (e.g. via setShadowTextureCount)!!
+            appropriately (e.g. via @ref setShadowTextureCount)!!
         */
         void setShadowTextureCountPerLightType(Light::LightTypes type, size_t count)
-        { mShadowRenderer.mShadowTextureCountPerType[type] = count; }
+        { mTextureShadowRenderer.mShadowTextureCountPerType[type] = count; }
         /// Get the number of shadow textures is assigned for the given light type.
         size_t getShadowTextureCountPerLightType(Light::LightTypes type) const
-        {return mShadowRenderer.mShadowTextureCountPerType[type]; }
+        {return mTextureShadowRenderer.mShadowTextureCountPerType[type]; }
 
         /** Sets the size and count of textures used in texture-based shadows. 
         @see setShadowTextureSize and setShadowTextureCount for details, this
             method just allows you to change both at once, which can save on
             reallocation if the textures have already been created.
-        @note This is the simple form, see setShadowTextureConfig for the more 
+        @note This is the simple form, see @ref setShadowTextureConfig for the more
             complex form.
         */
         void setShadowTextureSettings(uint16 size, uint16 count, PixelFormat fmt = PF_BYTE_RGBA,
                                       uint16 fsaa = 0, uint16 depthBufferPoolId = 1)
         {
-            mShadowRenderer.setShadowTextureSettings(size, count, fmt, fsaa, depthBufferPoolId);
+            mTextureShadowRenderer.setShadowTextureSettings(size, count, fmt, fsaa, depthBufferPoolId);
+        }
+
+        /** Sets the configuration of textures used for texture-based shadows.
+
+            use a .compositor script definition to set up the shadow textures instead of
+            configuring them by code. This is both easier and more flexible then the above
+            methods.
+        */
+        void setShadowTextureCompositor(const String& compositorName, const String& resourceGroup OGRE_RESOURCE_GROUP_INIT)
+        {
+            mTextureShadowRenderer.setShadowTextureCompositor(compositorName, resourceGroup);
         }
 
         /** Get a reference to the shadow texture currently in use at the given index.
@@ -2874,7 +2866,7 @@ namespace Ogre {
         */
         const TexturePtr& getShadowTexture(size_t shadowIndex)
         {
-            return mShadowRenderer.getShadowTexture(shadowIndex);
+            return mTextureShadowRenderer.getShadowTexture(shadowIndex);
         }
 
         /** Sets the proportional distance which a texture shadow which is generated from a
@@ -2891,11 +2883,11 @@ namespace Ogre {
             to the camera. The value is represented as a proportion of the shadow
             far distance, and the default is 0.6.
         */
-        void setShadowDirLightTextureOffset(Real offset) { mShadowRenderer.mShadowTextureOffset = offset;}
+        void setShadowDirLightTextureOffset(Real offset) { mTextureShadowRenderer.mShadowTextureOffset = offset;}
         /** Gets the proportional distance which a texture shadow which is generated from a
         directional light will be offset into the camera view to make best use of texture space.
         */
-        Real getShadowDirLightTextureOffset(void)  const { return mShadowRenderer.mShadowTextureOffset; }
+        Real getShadowDirLightTextureOffset(void)  const { return mTextureShadowRenderer.mShadowTextureOffset; }
         /** Sets the proportional distance at which texture shadows begin to fade out.
 
             To hide the edges where texture shadows end (in directional lights)
@@ -2904,7 +2896,7 @@ namespace Ogre {
             begins to fade out. The default is 0.7
         */
         void setShadowTextureFadeStart(Real fadeStart)
-        { mShadowRenderer.mShadowTextureFadeStart = fadeStart; }
+        { mTextureShadowRenderer.mShadowTextureFadeStart = fadeStart; }
         /** Sets the proportional distance at which texture shadows finish to fading out.
 
         To hide the edges where texture shadows end (in directional lights)
@@ -2913,7 +2905,7 @@ namespace Ogre {
         is completely invisible. The default is 0.9.
         */
         void setShadowTextureFadeEnd(Real fadeEnd)
-        { mShadowRenderer.mShadowTextureFadeEnd = fadeEnd; }
+        { mTextureShadowRenderer.mShadowTextureFadeEnd = fadeEnd; }
 
         /** Sets whether or not texture shadows should attempt to self-shadow.
 
@@ -2931,7 +2923,7 @@ namespace Ogre {
 
         /// Gets whether or not texture shadows attempt to self-shadow.
         bool getShadowTextureSelfShadow(void) const
-        { return mShadowRenderer.mShadowTextureSelfShadow; }
+        { return mTextureShadowRenderer.mShadowTextureSelfShadow; }
         /** Sets the default material to use for rendering shadow casters.
 
             By default shadow casters are rendered into the shadow texture using
@@ -2946,14 +2938,13 @@ namespace Ogre {
         @note
             Individual objects may also override the vertex program in
             your default material if their materials include 
-            shadow_caster_vertex_program_ref, shadow_receiver_vertex_program_ref
             shadow_caster_material entries, so if you use both make sure they are compatible.           
         @note
             Only a single pass is allowed in your material, although multiple
             techniques may be used for hardware fallback.
         */
         void setShadowTextureCasterMaterial(const MaterialPtr& mat)
-        { mShadowRenderer.setShadowTextureCasterMaterial(mat); }
+        { mTextureShadowRenderer.setShadowTextureCasterMaterial(mat); }
 
         /** Sets the default material to use for rendering shadow receivers.
 
@@ -2969,15 +2960,14 @@ namespace Ogre {
             otherwise you should rely on the texture_viewproj_matrix auto binding)
         @note
             Individual objects may also override the vertex program in
-            your default material if their materials include 
-            shadow_caster_vertex_program_ref shadow_receiver_vertex_program_ref
+            your default material if their materials include
             shadow_receiver_material entries, so if you use both make sure they are compatible.
         @note
             Only a single pass is allowed in your material, although multiple
             techniques may be used for hardware fallback.
         */
         void setShadowTextureReceiverMaterial(const MaterialPtr& mat)
-        { mShadowRenderer.setShadowTextureReceiverMaterial(mat); }
+        { mTextureShadowRenderer.setShadowTextureReceiverMaterial(mat); }
 
         /** Sets whether or not shadow casters should be rendered into shadow
             textures using their back faces rather than their front faces. 
@@ -2989,18 +2979,24 @@ namespace Ogre {
             if you have objects with holes you may want to turn this option off.
             The default is to enable this option.
         */
-        void setShadowCasterRenderBackFaces(bool bf) { mShadowRenderer.mShadowCasterRenderBackFaces = bf; }
+        void setShadowCasterRenderBackFaces(bool bf) { mTextureShadowRenderer.mShadowCasterRenderBackFaces = bf; }
 
         /** Gets whether or not shadow casters should be rendered into shadow
             textures using their back faces rather than their front faces. 
         */
-        bool getShadowCasterRenderBackFaces() const { return mShadowRenderer.mShadowCasterRenderBackFaces; }
+        bool getShadowCasterRenderBackFaces() const { return mTextureShadowRenderer.mShadowCasterRenderBackFaces; }
 
         /** Set the shadow camera setup to use for all lights which don't have
             their own shadow camera setup.
         @see ShadowCameraSetup
         */
         void setShadowCameraSetup(const ShadowCameraSetupPtr& shadowSetup);
+
+        /** Get the shadow camera setup in use for all lights which don't have
+            their own shadow camera setup.
+        @see ShadowCameraSetup
+        */
+        const ShadowCameraSetupPtr& getShadowCameraSetup() const;
         /// @}
 
         /** Sets the active compositor chain of the current scene being rendered.
@@ -3054,6 +3050,8 @@ namespace Ogre {
         StaticGeometry* getStaticGeometry(const String& name) const;
         /** Returns whether a static geometry instance with the given name exists. */
         bool hasStaticGeometry(const String& name) const;
+        /** Returns all static geometry instances with names. */
+        const StaticGeometryMap* getStaticGeometryCollection() const;
         /** Remove & destroy a StaticGeometry instance. */
         void destroyStaticGeometry(StaticGeometry* geom);
         /** Remove & destroy a StaticGeometry instance. */
@@ -3262,12 +3260,6 @@ namespace Ogre {
         */
         bool getFindVisibleObjects(void) { return mFindVisibleObjects; }
 
-        /// @deprecated do not use
-        OGRE_DEPRECATED void setNormaliseNormalsOnScale(bool n) { mNormaliseNormalsOnScale = n; }
-
-        /// @deprecated do not use
-        OGRE_DEPRECATED bool getNormaliseNormalsOnScale() const { return mNormaliseNormalsOnScale; }
-
         /** Set whether to automatically flip the culling mode on objects whenever they
             are negatively scaled.
 
@@ -3300,15 +3292,13 @@ namespace Ogre {
 
         /** Internal method for setting up the renderstate for a rendering pass.
             @param pass The Pass details to set.
-            @param evenIfSuppressed unused
             @param shadowDerivation If false, disables the derivation of shadow
                 passes from original passes
             @return
                 A Pass object that was used instead of the one passed in, can
                 happen when rendering shadow passes
         */
-        const Pass* _setPass(const Pass* pass,
-            bool evenIfSuppressed = false, bool shadowDerivation = true);
+        const Pass* _setPass(const Pass* pass, bool shadowDerivation = true);
         
         /** Method to allow you to mark gpu parameters as dirty, causing them to 
             be updated according to the mask that you set when updateGpuProgramParameters is
@@ -3359,8 +3349,8 @@ namespace Ogre {
         /** Returns a visibility boundary box for a specific camera. */
         const VisibleObjectsBoundsInfo& getVisibleObjectsBoundsInfo(const Camera* cam) const;
 
-        /**  Returns the shadow caster AAB for a specific light-camera combination */
-        const VisibleObjectsBoundsInfo& getShadowCasterBoundsInfo(const Light* light, size_t iteration = 0) const;
+        /// @deprecated do not use
+        OGRE_DEPRECATED const VisibleObjectsBoundsInfo& getShadowCasterBoundsInfo(const Light* light, size_t iteration = 0) const;
 
         /** Add a level of detail listener. */
         void addLodListener(LodListener *listener);
@@ -3368,7 +3358,7 @@ namespace Ogre {
         /**
         Remove a level of detail listener.
 
-            Do not call from inside an LodListener callback method.
+        Do not call from inside an LodListener callback method.
         */
         void removeLodListener(LodListener *listener);
 
@@ -3384,9 +3374,14 @@ namespace Ogre {
         /** Handle LOD events. */
         void _handleLodEvents();
 
-        IlluminationRenderStage _getCurrentRenderStage() {return mIlluminationStage;}
+        IlluminationRenderStage _getCurrentRenderStage() const {return mIlluminationStage;}
 
-        const AutoParamDataSource* _getAutoParamDataSource() { return mAutoParamDataSource.get(); }
+        const AutoParamDataSource* _getAutoParamDataSource() const { return mAutoParamDataSource.get(); }
+
+        void setVPRTCameras(const std::vector<const Camera*>& cameras) const
+        {
+            mAutoParamDataSource->setCameraArray(cameras);
+        }
     };
 
     /// Interface for visualising debugging the SceneManager state
@@ -3395,7 +3390,7 @@ namespace Ogre {
     public:
         virtual ~DebugDrawer() {}
         virtual void drawSceneNode(const SceneNode* node) = 0;
-        virtual void drawBone(const Node* node) = 0;
+        virtual void drawBone(const Node* node, const Affine3 & transform = Affine3::IDENTITY) = 0;
         virtual void drawFrustum(const Frustum* frust) = 0;
     };
 
@@ -3447,38 +3442,13 @@ namespace Ogre {
         void execute(SceneQueryListener* listener) override;
     };
 
-    /** Structure containing information about a scene manager. */
-    struct SceneManagerMetaData
-    {
-        /// A globally unique string identifying the scene manager type
-        String typeName;
-        /// Flag indicating whether world geometry is supported
-        bool worldGeometrySupported;
-    };
-
-
-
     /** Class which will create instances of a given SceneManager. */
-    class _OgreExport SceneManagerFactory : public SceneMgtAlloc
+    class _OgreExport SceneManagerFactory
     {
-    protected:
-        mutable SceneManagerMetaData mMetaData;
-        mutable bool mMetaDataInit;
-        /// Internal method to initialise the metadata, must be implemented
-        virtual void initMetaData(void) const = 0;
     public:
-        SceneManagerFactory() : mMetaDataInit(true) {}
         virtual ~SceneManagerFactory() {}
-        /** Get information about the SceneManager type created by this factory. */
-        virtual const SceneManagerMetaData& getMetaData(void) const 
-        {
-            if (mMetaDataInit)
-            {
-                initMetaData();
-                mMetaDataInit = false;
-            }
-            return mMetaData; 
-        }
+        /** Get the SceneManager type created by this factory. */
+        virtual const String& getTypeName(void) const = 0;
         /** Create a new instance of a SceneManager.
 
         Don't call directly, use SceneManagerEnumerator::createSceneManager.
@@ -3488,6 +3458,9 @@ namespace Ogre {
         virtual void destroyInstance(SceneManager* instance) { delete instance; }
 
     };
+
+    /// Default scene manager type name
+    _OgreExport extern const String SMT_DEFAULT;
 
     /** @} */
     /** @} */

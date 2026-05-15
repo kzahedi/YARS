@@ -4,13 +4,13 @@
 // CMake auto-generated configuration options
 
 // Define ogre version
-#define OGRE_VERSION_MAJOR 13
-#define OGRE_VERSION_MINOR 6
-#define OGRE_VERSION_PATCH 4
+#define OGRE_VERSION_MAJOR 14
+#define OGRE_VERSION_MINOR 4
+#define OGRE_VERSION_PATCH 1
 #define OGRE_VERSION_SUFFIX ""
 #define OGRE_VERSION_NAME "Tsathoggua"
 
-#define OGRE_STATIC_LIB
+/* #undef OGRE_STATIC_LIB */
 #define OGRE_DEBUG_MODE 0
 
 /** There are three modes for resource lookup
@@ -72,8 +72,6 @@ OGRE_THREAD_PROVIDER = 1
     Boost libraries provide threading functionality.
 OGRE_THREAD_PROVIDER = 2
     Poco libraries provide threading functionality.
-OGRE_THREAD_PROVIDER = 3
-    TBB library provides threading functionality.
 OGRE_THREAD_PROVIDER = 4
     Standard library provides threading functionality. (requires compiler support)
 */
@@ -96,8 +94,6 @@ OGRE_THREAD_PROVIDER = 4
 WARNING: Disabling this will make the samples unusable.
 */
 #define OGRE_NO_ZIP_ARCHIVE 0
-
-#define OGRE_NO_VIEWPORT_ORIENTATIONMODE 1
 
 #define OGRE_NO_TBB_SCHEDULER 0
 

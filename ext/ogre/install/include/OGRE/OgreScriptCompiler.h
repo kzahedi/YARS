@@ -88,6 +88,12 @@ namespace Ogre
     typedef std::list<AbstractNodePtr> AbstractNodeList;
     typedef SharedPtr<AbstractNodeList> AbstractNodeListPtr;
 
+    struct _OgreExport ScriptProperty
+    {
+        String name;
+        StringVector values;
+    };
+
     class _OgreExport AbstractNode : public AbstractNodeAlloc
     {
     public:
@@ -105,6 +111,8 @@ namespace Ogre
         virtual const String& getValue() const = 0;
         /// Returns the string content of the node for ANT_ATOM. Empty string otherwise.
         const String& getString() const;
+        /// Returns the property name and values of the node for ANT_PROPERTY. Empty string otherwise.
+        ScriptProperty getProperty() const;
     };
 
     /** This is an abstract node which cannot be broken down further */
@@ -160,6 +168,18 @@ namespace Ogre
         AbstractNode *clone() const override;
         const String& getValue() const override { return name; }
     };
+
+    inline ScriptProperty AbstractNode::getProperty() const
+    {
+        if (type != ANT_PROPERTY)
+            return ScriptProperty();
+
+        const PropertyAbstractNode *prop = static_cast<const PropertyAbstractNode*>(this);
+        StringVector values;
+        for (const auto& value : prop->values)
+            values.push_back(value->getString());
+        return {prop->name, values};
+    }
 
     /** This abstract node represents an import statement */
     class _OgreExport ImportAbstractNode : public AbstractNode
@@ -228,21 +248,16 @@ namespace Ogre
         bool compile(const ConcreteNodeListPtr &nodes, const String &group);
         /// Adds the given error to the compiler's list of errors
         void addError(uint32 code, const String &file, int line, const String &msg = "");
+        /// @overload
+        void addError(const AbstractNode& node, const String &msg = "", uint32 code = CE_INVALIDPARAMETERS);
         /// Sets the listener used by the compiler
         void setListener(ScriptCompilerListener *listener);
         /// Returns the currently set listener
         ScriptCompilerListener *getListener();
         /// Returns the resource group currently set for this compiler
         const String &getResourceGroup() const;
-        /// Adds a name exclusion to the map
-        /**
-         * Name exclusions identify object types which cannot accept
-         * names. This means that excluded types will always have empty names.
-         * All values in the object header are stored as object values.
-         */
-        //void addNameExclusion(const String &type);
-        /// Removes a name exclusion
-        //void removeNameExclusion(const String &type);
+        /// Returns the current source file name
+        const String& getFileName() const { return mSourceFile; }
         /// Internal method for firing the handleEvent method
         bool _fireEvent(ScriptCompilerEvent *evt, void *retval);
 
@@ -279,6 +294,7 @@ namespace Ogre
         void initWordMap();
     private:
         friend String getPropertyName(const ScriptCompiler *compiler, uint32 id);
+        String mSourceFile;
         // Resource group
         String mGroup;
         // The word -> id conversion table
@@ -461,18 +477,6 @@ namespace Ogre
         static ScriptCompilerManager* getSingletonPtr(void);
     };
 
-    /// @deprecated do not use
-    class OGRE_DEPRECATED _OgreExport PreApplyTextureAliasesScriptCompilerEvent : public ScriptCompilerEvent
-    {
-    public:
-        Material *mMaterial;
-        AliasTextureNamePairList *mAliases;
-        static String eventType;
-
-        PreApplyTextureAliasesScriptCompilerEvent(Material *material, AliasTextureNamePairList *aliases)
-            :ScriptCompilerEvent(eventType), mMaterial(material), mAliases(aliases){}
-    };
-
     class _OgreExport ProcessResourceNameScriptCompilerEvent : public ScriptCompilerEvent
     {
     public:
@@ -650,7 +654,6 @@ namespace Ogre
         ID_CULL_SOFTWARE,
             ID_BACK,
             ID_FRONT,
-        ID_NORMALISE_NORMALS,
         ID_LIGHTING,
         ID_SHADING,
             ID_FLAT, 
@@ -762,9 +765,6 @@ namespace Ogre
             ID_SAWTOOTH,
             ID_INVERSE_SAWTOOTH,
         ID_TRANSFORM,
-        ID_BINDING_TYPE,
-            ID_VERTEX,
-            ID_FRAGMENT,
         ID_CONTENT_TYPE,
             ID_NAMED,
             ID_SHADOW,
@@ -858,7 +858,11 @@ namespace Ogre
         ID_CAMERA,
         ID_ALIGN_TO_FACE,
         ID_UNORDERED_ACCESS_MIP,
-
+        ID_MESH_PROGRAM,
+        ID_MESH_PROGRAM_REF,
+        ID_TASK_PROGRAM,
+        ID_TASK_PROGRAM_REF,
+        ID_FSAA,
         ID_END_BUILTIN_IDS
     };
     /** @} */

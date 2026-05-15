@@ -98,7 +98,7 @@ namespace Ogre {
         /** Modifies the time position, adjusting for animation length
         @param offset The amount of time, in seconds, to extend the animation.
 
-            This method loops at the edges if animation looping is enabled.
+        This method loops at the edges if animation looping is enabled.
         */
         void addTime(Real offset);
 
@@ -144,14 +144,7 @@ namespace Ogre {
       void createBlendMask(size_t blendMaskSizeHint, float initialWeight = 1.0f);
       /// Destroy the currently set blend mask
       void destroyBlendMask();
-      /** @brief Set the blend mask data (might be dangerous)
-       *
-       * @par The size of the array should match the number of entries the
-       *      blend mask was created with.
-       *
-       * @par Stick to the setBlendMaskEntry method if you don't know exactly what you're doing.
-       */
-      void _setBlendMaskData(const float* blendMaskData);
+
       /** @brief Set the blend mask
        *
        * @par The size of the array should match the number of entries the
@@ -173,6 +166,14 @@ namespace Ogre {
           return mBlendMask[boneHandle];
       }
     private:
+        /** @brief Set the blend mask data (might be dangerous)
+         *
+         * @par The size of the array should match the number of entries the
+         *      blend mask was created with.
+         *
+         * @par Stick to the setBlendMaskEntry method if you don't know exactly what you're doing.
+         */
+        void _setBlendMaskData(const float* blendMaskData);
         /// The blend mask (containing per bone weights)
         BoneBlendMask mBlendMask;
 
@@ -286,7 +287,7 @@ namespace Ogre {
         is deleted explicitly elsewhere so this causes double-free problems.
         This wrapper acts as a bridge and it is this which is destroyed automatically.
     */
-    class _OgreExport AnimationStateControllerValue : public ControllerValue<Real>
+    class _OgreExport AnimationStateControllerValue : public ControllerValue<float>
     {
     private:
         AnimationState* mTargetAnimationState;
@@ -304,13 +305,13 @@ namespace Ogre {
         static ControllerValueRealPtr create(AnimationState* targetAnimationState, bool addTime = false);
 
         /** ControllerValue implementation. */
-        Real getValue(void) const override
+        float getValue(void) const override
         {
             return mTargetAnimationState->getTimePosition() / mTargetAnimationState->getLength();
         }
 
         /** ControllerValue implementation. */
-        void setValue(Real value) override
+        void setValue(float value) override
         {
             if(mAddTime)
                 mTargetAnimationState->addTime(value);

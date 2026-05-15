@@ -54,8 +54,10 @@ _OgreRTSSExport extern const String SRS_PER_VERTEX_LIGHTING;
 _OgreRTSSExport extern const String SRS_FOG;
 /// Enables alpha-testing
 _OgreRTSSExport extern const String SRS_ALPHA_TEST;
-/// PSSM shadow receiver with up to 3 splits. Custom split points.
+/// @deprecated use #SRS_SHADOW_MAPPING
 _OgreRTSSExport extern const String SRS_INTEGRATED_PSSM3;
+/// shadow mapping receiver with multiple lights or single PSSM light with up to 3 custom splits.
+_OgreRTSSExport extern const String SRS_SHADOW_MAPPING;
 /// Adds per-pixel lighting calulations (Phong Shading)
 _OgreRTSSExport extern const String SRS_PER_PIXEL_LIGHTING;
 /// Use metal roughness parametrisation for lighting calulations
@@ -158,6 +160,15 @@ public:
 
     /// generic set method for parameters that connot be derived in @ref preAddToRenderState
     virtual bool setParameter(const String& name, const String& value) { return false; }
+
+    /// @overload
+    bool setParameter(const String& name, const char* value) { return setParameter(name, String(value)); }
+
+    /// @overload
+    virtual void setParameter(const String& name, const Any& value)
+    {
+        OGRE_EXCEPT(Exception::ERR_INVALIDPARAMS, name+": unsupported any type");
+    }
 
 // Protected methods
 protected:
@@ -280,22 +291,34 @@ public:
     /** Create an instance of the SubRenderState based on script properties.    
     This method is called in the context of script parsing and let this factory
     the opportunity to create custom SubRenderState instances based on extended script properties.
-    @param compiler The compiler instance.
-    @param prop The abstract property node.
+    @param prop The property
     @param pass The pass that is the parent context of this node.
     @param translator The translator instance holding existing scripts.
     */
+    virtual SubRenderState* createInstance(const ScriptProperty& prop, Pass* pass,
+                                           SGScriptTranslator* translator) OGRE_NODISCARD
+    {
+        return NULL;
+    }
+
+    /// @deprecated
     virtual SubRenderState* createInstance(ScriptCompiler* compiler, PropertyAbstractNode* prop, Pass* pass, SGScriptTranslator* translator) OGRE_NODISCARD 
     { return NULL; }
 
     /** Create an instance of the SubRenderState based on script properties.    
     This method is called in the context of script parsing and let this factory
     the opportunity to create custom SubRenderState instances based on extended script properties.
-    @param compiler The compiler instance.
-    @param prop The abstract property node.
+    @param prop The property
     @param texState The pass that is the parent context of this node.
     @param translator The translator instance holding existing scripts.
     */
+    virtual SubRenderState* createInstance(const ScriptProperty& prop, TextureUnitState* texState,
+                                           SGScriptTranslator* translator) OGRE_NODISCARD
+    {
+        return NULL;
+    }
+
+    /// @deprecated
     virtual SubRenderState* createInstance(ScriptCompiler* compiler, PropertyAbstractNode* prop, TextureUnitState* texState, SGScriptTranslator* translator) OGRE_NODISCARD 
     { return NULL; }
 

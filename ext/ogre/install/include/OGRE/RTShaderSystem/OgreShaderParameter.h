@@ -69,7 +69,9 @@ public:
         /// Tangent (X axis if normal is Z)
         SPS_TANGENT = 9,
         /// VFACE
-        SPS_FRONT_FACING
+        SPS_FRONT_FACING,
+        /// SV_RenderTargetArrayIndex
+        SPS_LAYER
     };
 
     /** Shader parameter content
@@ -113,9 +115,6 @@ public:
         /// Normal in view space
         SPC_NORMAL_VIEW_SPACE,
 
-        /// Normal in tangent space
-        SPC_NORMAL_TANGENT_SPACE,
-
         /// View vector in object space
         SPC_POSTOCAMERA_OBJECT_SPACE,
 
@@ -124,122 +123,6 @@ public:
 
         /// View vector in view space
         SPC_POSTOCAMERA_VIEW_SPACE,
-
-        /// View vector in tangent space
-        SPC_POSTOCAMERA_TANGENT_SPACE,
-
-        /// Light vector in object space index 0-7
-        SPC_POSTOLIGHT_OBJECT_SPACE0,
-        SPC_POSTOLIGHT_OBJECT_SPACE1,
-        SPC_POSTOLIGHT_OBJECT_SPACE2,
-        SPC_POSTOLIGHT_OBJECT_SPACE3,
-        SPC_POSTOLIGHT_OBJECT_SPACE4,
-        SPC_POSTOLIGHT_OBJECT_SPACE5,
-        SPC_POSTOLIGHT_OBJECT_SPACE6,
-        SPC_POSTOLIGHT_OBJECT_SPACE7,
-
-        /// Light vector in world space index 0-7
-        SPC_POSTOLIGHT_WORLD_SPACE0,
-        SPC_POSTOLIGHT_WORLD_SPACE1,
-        SPC_POSTOLIGHT_WORLD_SPACE2,
-        SPC_POSTOLIGHT_WORLD_SPACE3,
-        SPC_POSTOLIGHT_WORLD_SPACE4,
-        SPC_POSTOLIGHT_WORLD_SPACE5,
-        SPC_POSTOLIGHT_WORLD_SPACE6,
-        SPC_POSTOLIGHT_WORLD_SPACE7,
-
-        /// Light vector in view space index 0-7
-        SPC_POSTOLIGHT_VIEW_SPACE0,
-        SPC_POSTOLIGHT_VIEW_SPACE1,
-        SPC_POSTOLIGHT_VIEW_SPACE2,
-        SPC_POSTOLIGHT_VIEW_SPACE3,
-        SPC_POSTOLIGHT_VIEW_SPACE4,
-        SPC_POSTOLIGHT_VIEW_SPACE5,
-        SPC_POSTOLIGHT_VIEW_SPACE6,
-        SPC_POSTOLIGHT_VIEW_SPACE7,
-
-        /// Light vector in tangent space index 0-7
-        SPC_POSTOLIGHT_TANGENT_SPACE0,
-        SPC_POSTOLIGHT_TANGENT_SPACE1,
-        SPC_POSTOLIGHT_TANGENT_SPACE2,
-        SPC_POSTOLIGHT_TANGENT_SPACE3,
-        SPC_POSTOLIGHT_TANGENT_SPACE4,
-        SPC_POSTOLIGHT_TANGENT_SPACE5,
-        SPC_POSTOLIGHT_TANGENT_SPACE6,
-        SPC_POSTOLIGHT_TANGENT_SPACE7,
-
-        /// Light direction in object space index 0-7
-        SPC_LIGHTDIRECTION_OBJECT_SPACE0,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE1,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE2,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE3,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE4,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE5,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE6,
-        SPC_LIGHTDIRECTION_OBJECT_SPACE7,
-
-        /// Light direction in world space index 0-7
-        SPC_LIGHTDIRECTION_WORLD_SPACE0,
-        SPC_LIGHTDIRECTION_WORLD_SPACE1,
-        SPC_LIGHTDIRECTION_WORLD_SPACE2,
-        SPC_LIGHTDIRECTION_WORLD_SPACE3,
-        SPC_LIGHTDIRECTION_WORLD_SPACE4,
-        SPC_LIGHTDIRECTION_WORLD_SPACE5,
-        SPC_LIGHTDIRECTION_WORLD_SPACE6,
-        SPC_LIGHTDIRECTION_WORLD_SPACE7,
-
-        /// Light direction in view space index 0-7
-        SPC_LIGHTDIRECTION_VIEW_SPACE0,
-        SPC_LIGHTDIRECTION_VIEW_SPACE1,
-        SPC_LIGHTDIRECTION_VIEW_SPACE2,
-        SPC_LIGHTDIRECTION_VIEW_SPACE3,
-        SPC_LIGHTDIRECTION_VIEW_SPACE4,
-        SPC_LIGHTDIRECTION_VIEW_SPACE5,
-        SPC_LIGHTDIRECTION_VIEW_SPACE6,
-        SPC_LIGHTDIRECTION_VIEW_SPACE7,
-
-        /// Light direction in tangent space index 0-7
-        SPC_LIGHTDIRECTION_TANGENT_SPACE0,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE1,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE2,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE3,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE4,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE5,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE6,
-        SPC_LIGHTDIRECTION_TANGENT_SPACE7,
-
-        /// Light position in object space index 0-7
-        SPC_LIGHTPOSITION_OBJECT_SPACE0,
-        SPC_LIGHTPOSITION_OBJECT_SPACE1,
-        SPC_LIGHTPOSITION_OBJECT_SPACE2,
-        SPC_LIGHTPOSITION_OBJECT_SPACE3,
-        SPC_LIGHTPOSITION_OBJECT_SPACE4,
-        SPC_LIGHTPOSITION_OBJECT_SPACE5,
-        SPC_LIGHTPOSITION_OBJECT_SPACE6,
-        SPC_LIGHTPOSITION_OBJECT_SPACE7,
-
-        /// Light position in world space index 0-7
-        SPC_LIGHTPOSITION_WORLD_SPACE0,
-        SPC_LIGHTPOSITION_WORLD_SPACE1,
-        SPC_LIGHTPOSITION_WORLD_SPACE2,
-        SPC_LIGHTPOSITION_WORLD_SPACE3,
-        SPC_LIGHTPOSITION_WORLD_SPACE4,
-        SPC_LIGHTPOSITION_WORLD_SPACE5,
-        SPC_LIGHTPOSITION_WORLD_SPACE6,
-        SPC_LIGHTPOSITION_WORLD_SPACE7,
-
-        /// Light position in view space index 0-7
-        SPC_LIGHTPOSITIONVIEW_SPACE0,
-        SPC_LIGHTPOSITIONVIEW_SPACE1,
-        SPC_LIGHTPOSITIONVIEW_SPACE2,
-        SPC_LIGHTPOSITIONVIEW_SPACE3,
-        SPC_LIGHTPOSITIONVIEW_SPACE4,
-        SPC_LIGHTPOSITIONVIEW_SPACE5,
-        SPC_LIGHTPOSITIONVIEW_SPACE6,
-        SPC_LIGHTPOSITIONVIEW_SPACE7,
-
-        /// Light position in tangent space index 0-7
-        SPC_LIGHTPOSITION_TANGENT_SPACE,
 
         /// Blending weights
         SPC_BLEND_WEIGHTS,
@@ -256,9 +139,6 @@ public:
         /// Tangent in view space
         SPC_TANGENT_VIEW_SPACE,
 
-        /// Tangent in tangent space
-        SPC_TANGENT_TANGENT_SPACE,
-
         /// Binormal in object space
         SPC_BINORMAL_OBJECT_SPACE,
 
@@ -268,17 +148,11 @@ public:
         /// Binormal in view space
         SPC_BINORMAL_VIEW_SPACE,
 
-        /// Binormal in tangent space
-        SPC_BINORMAL_TANGENT_SPACE,
-
         /// Diffuse color
         SPC_COLOR_DIFFUSE,
 
         /// Specular color
         SPC_COLOR_SPECULAR,
-
-        /// Depth in object space
-        SPC_DEPTH_OBJECT_SPACE,
 
         /// Depth in world space
         SPC_DEPTH_WORLD_SPACE,
@@ -308,6 +182,9 @@ public:
         /// gl_FrontFacing
         SPC_FRONT_FACING,
 
+        /// gl_Layer
+        SPC_LAYER,
+
         /// Reserved custom content range to be used by user custom shader extensions.
         SPC_CUSTOM_CONTENT_BEGIN    = 1000,
         SPC_CUSTOM_CONTENT_END      = 2000
@@ -326,9 +203,8 @@ public:
     @param content The content of this parameter.
     @param size
     */
-    Parameter(GpuConstantType type, const String& name, 
-        const Semantic& semantic, int index, 
-        const Content& content, size_t size = 0);
+    Parameter(GpuConstantType type, const String& name, const Semantic& semantic, int index, int content,
+              size_t size = 0);
 
     /** Class destructor */
     virtual ~Parameter() {};
@@ -354,7 +230,7 @@ public:
     int getIndex() const { return mIndex; } 
 
     /** Return the content of this parameter. */
-    Content getContent() const { return mContent; }
+    int getContent() const { return mContent; }
 
     /** Returns true if this instance is a ConstParameter otherwise false. */
     virtual bool isConstParameter() const { return false; }
@@ -401,7 +277,7 @@ protected:
     // Index of this parameter.
     int mIndex;
     // The content of this parameter.
-    Content mContent;
+    int mContent;
     // Number of elements in the parameter (for arrays)
     size_t mSize;
     
@@ -429,7 +305,7 @@ public:
     */
     UniformParameter(GpuConstantType type, const String& name, 
         const Semantic& semantic, int index, 
-        const Content& content,
+        int content,
         uint16 variability, size_t size);
 
     /** Class constructor.
@@ -679,7 +555,7 @@ class _OgreRTSSExport ParameterFactory
     // Interface.
 public:
 
-    static ParameterPtr createInPosition(int index, Parameter::Content content = Parameter::SPC_POSITION_OBJECT_SPACE);
+    static ParameterPtr createInPosition(int index, int content = Parameter::SPC_POSITION_OBJECT_SPACE);
     static ParameterPtr createOutPosition(int index);
 
     static ParameterPtr createInNormal(int index);
@@ -693,8 +569,8 @@ public:
     static ParameterPtr createInColor(int index);
     static ParameterPtr createOutColor(int index);
 
-    static ParameterPtr createInTexcoord(GpuConstantType type, int index, Parameter::Content content);
-    static ParameterPtr createOutTexcoord(GpuConstantType type, int index, Parameter::Content content);
+    static ParameterPtr createInTexcoord(GpuConstantType type, int index, int content);
+    static ParameterPtr createOutTexcoord(GpuConstantType type, int index, int content);
 
     static ParameterPtr createConstParam(const Vector2& val);
     static ParameterPtr createConstParam(const Vector3& val);

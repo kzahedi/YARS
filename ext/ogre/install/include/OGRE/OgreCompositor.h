@@ -46,7 +46,7 @@ namespace Ogre {
         it possible to apply postfilter effects, HDRI postprocessing, and shadow 
         effects to a Viewport.
      */
-    class _OgreExport Compositor: public Resource
+    class _OgreExport Compositor final : public Resource
     {
     public:
         Compositor(ResourceManager* creator, const String& name, ResourceHandle handle,
@@ -166,10 +166,10 @@ namespace Ogre {
 
         //TODO GSOC : These typedefs are duplicated from CompositorInstance. Solve?
         /// Map from name->local texture
-        typedef std::map<String,TexturePtr> GlobalTextureMap;
+        typedef std::unordered_map<String,TexturePtr> GlobalTextureMap;
         GlobalTextureMap mGlobalTextures;
         /// Store a list of MRTs we've created
-        typedef std::map<String,MultiRenderTarget*> GlobalMRTMap;
+        typedef std::unordered_map<String,MultiRenderTarget*> GlobalMRTMap;
         GlobalMRTMap mGlobalMRTs;
     };
     /** @} */

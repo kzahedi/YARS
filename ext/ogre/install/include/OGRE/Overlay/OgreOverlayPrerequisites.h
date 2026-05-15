@@ -9,15 +9,15 @@
 #  ifndef _OgreOverlayExport
 #    ifdef OgreOverlay_EXPORTS
         /* We are building this library */
-#      define _OgreOverlayExport 
+#      define _OgreOverlayExport __attribute__((visibility("default")))
 #    else
         /* We are using this library */
-#      define _OgreOverlayExport 
+#      define _OgreOverlayExport __attribute__((visibility("default")))
 #    endif
 #  endif
 
 #  ifndef OGREOVERLAY_NO_EXPORT
-#    define OGREOVERLAY_NO_EXPORT 
+#    define OGREOVERLAY_NO_EXPORT __attribute__((visibility("hidden")))
 #  endif
 #endif
 

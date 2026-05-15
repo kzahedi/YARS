@@ -11,13 +11,13 @@
 #include "OgreParticleSystemRenderer.h"
 #include "OgreParticleEmitterFactory.h"
 #include "OgreParticleAffectorFactory.h"
-#include "OgreUnifiedHighLevelGpuProgram.h"
 #include "OgreScriptCompiler.h"
 #include "OgreConfigDialog.h"
 #include "OgreFileSystemLayer.h"
 #include "OgrePredefinedControllers.h"
 #include "OgrePixelCountLodStrategy.h"
 #include "OgreDefaultDebugDrawer.h"
+#include "OgreCompositorLogic.h"
 %}
 
 %include stdint.i
@@ -46,6 +46,8 @@ using namespace std;
 #define OGRE_NODISCARD
 #define OGRE_STATIC_MUTEX(arg)
 #define OGRE_MUTEX(arg)
+
+typedef long int time_t;
 
 %feature("autodoc", "1");
 %feature("director") *::Listener;
@@ -114,6 +116,9 @@ JNIEnv* OgreJNIGetEnv() {
     catch (Swig::DirectorException &e) { 
         SWIG_fail;
     }
+    catch (std::length_error &e) {
+        SWIG_fail;
+    }
 #endif
     catch (const std::exception& e) {
         SWIG_exception(SWIG_RuntimeError, e.what());
@@ -156,7 +161,21 @@ JNIEnv* OgreJNIGetEnv() {
 
 %define SHARED_PTR(classname)
 // %shared_ptr(type);
+%ignore Ogre::SharedPtr<Ogre::classname >::operator const shared_ptr<Ogre::classname >&;
 %template(classname ## Ptr) Ogre::SharedPtr<Ogre::classname >;
+%enddef
+
+%ignore *::operator[];
+%define SEQUENCE_METHODS
+{
+    void __setitem__(uint i, float v) { (*$self)[i] = v; }
+    size_t __len__() { return sizeof(*$self)/sizeof(float); }
+    float __getitem__(uint i) {
+        if(i >= sizeof(*$self)/sizeof(float))
+            throw std::length_error("out of bounds");
+        return (*$self)[i];
+    }
+}
 %enddef
 
 #ifdef SWIGJAVA
@@ -167,11 +186,16 @@ JNIEnv* OgreJNIGetEnv() {
 #endif
 
 #ifdef SWIGCSHARP
+typedef uint32_t uint32;
+typedef uint16_t uint16;
+typedef uint8_t uint8;
+
 %ignore Ogre::HardwareBuffer::UsageEnum;
 %ignore Ogre::TextureUsage;
 %ignore Ogre::GpuConstantType;
 %ignore Ogre::GpuProgramParameters::ElementType;
 %ignore Ogre::Capabilities;
+%ignore Ogre::TextureUnitState::EnvMapType;
 %typemap(csbase) Ogre::SceneManager::QueryTypeMask "uint";
 %csmethodmodifiers *::ToString "public override";
 // wrong "override" because of multiple inheritance
@@ -206,15 +230,14 @@ JNIEnv* OgreJNIGetEnv() {
 %csmethodmodifiers Ogre::BillboardChain::preRender "public";
 #endif
 
-// connect operator[] to __getitem__
-%feature("python:slot", "sq_item", functype="ssizeargfunc") *::operator[];
-%rename(__getitem__) *::operator[];
-%ignore Ogre::Matrix3::operator[];
-%ignore Ogre::Matrix4::operator[];
-%ignore Ogre::ColourValue::operator[];
+// connect __getitem__
+%feature("python:slot", "sq_item", functype="ssizeargfunc") *::__getitem__;
 
 // connect __setitem__
 %feature("python:slot", "sq_ass_item", functype="ssizeobjargproc") *::__setitem__;
+
+// connect __len__
+%feature("python:slot", "sq_length", functype="lenfunc") *::__len__;
 
 // stringinterface internal
 %rename("$ignore", regextarget=1) "^Cmd+";
@@ -255,6 +278,7 @@ ADD_REPR(TRect)
 %ignore Ogre::Any::destroy; // deprecated
 %ignore Ogre::Any::isEmpty; // deprecated
 %include "OgreAny.h"
+%ignore Ogre::Math::calculateTangentSpaceVector; // deprecated
 %include "OgreMath.h"
 ADD_REPR(Degree)
 ADD_REPR(Radian)
@@ -291,18 +315,20 @@ ADD_REPR(Vector)
 %template(VectorBase ## N) Ogre::VectorBase<N, Ogre::Real>;
 %template(Vector ## N) Ogre::Vector<N, Ogre::Real>;
 
-%extend Ogre::Vector<N, Ogre::Real> {
-    void __setitem__(uint i, float v) { (*$self)[i] = v; }
-}
+%extend Ogre::Vector<N, Ogre::Real> SEQUENCE_METHODS
 %enddef
 
 %ignore Ogre::VectorBase<3, int>::VectorBase;
 %template(VectorBase3i) Ogre::VectorBase<3, int>;
 %template(Vector3i) Ogre::Vector<3, int>;
+%extend Ogre::Vector<3, int> SEQUENCE_METHODS
 
 TPL_VECTOR(2)
 TPL_VECTOR(3)
 TPL_VECTOR(4)
+
+%extend Ogre::ColourValue SEQUENCE_METHODS
+%extend Ogre::Quaternion SEQUENCE_METHODS
 
 #ifdef SWIGCSHARP
 %define CS_VECTOR_OPS(N)
@@ -323,18 +349,24 @@ CS_VECTOR_OPS(4);
 
 #ifdef SWIGPYTHON
 // enable implicit conversion from float to Radian
-%typemap(in) const Ogre::Radian& (float tmp) {
+%typemap(in) const Ogre::Radian& (Ogre::Radian tmp) {
     void *argp = 0;
     int res = SWIG_ConvertPtr($input, &argp, $descriptor, $disown);
     if (SWIG_IsOK(res)) {
         $1 = ($ltype)(argp);
     }
-    else {
-        res = SWIG_AsVal_float($input, &tmp);
-        $1 = (Ogre::Radian*)&tmp;
+    else if(SWIG_IsOK(SWIG_ConvertPtr($input, &argp, $descriptor(Ogre::Degree*), $disown)))
+    {
+        tmp = *((Ogre::Degree*)argp);
+        $1 = &tmp;
+    }
+    else
+    {
+        res = SWIG_AsVal_float($input, (float*)&tmp);
+        $1 = &tmp;
 
         if (!SWIG_IsOK(res))
-            SWIG_exception_fail(SWIG_TypeError, "Expected float or Ogre::Radian");
+            %argument_fail(SWIG_TypeError, "float (Ogre::Radian) or Ogre::Degree", $symname, $argnum);
     }
 }
 // punch through overload resolution
@@ -369,18 +401,12 @@ CS_VECTOR_OPS(4);
     if (SWIG_IsOK(res)) {
         $1 = ($ltype)(argp);
     } else {
-        if (!PySequence_Check($input)) {
-            SWIG_exception_fail(SWIG_TypeError, "Expected TYPE or sequence") ;
-        }
         int len = PySequence_Length($input);
-        if (!(LEN_CHECK)) {
-            SWIG_exception_fail(SWIG_ValueError, "Size mismatch. Expected LEN_CHECK");
-        }
         for (int i = 0; i < len; i++) {
             PyObject *o = PySequence_GetItem($input, i);
             if (!PyNumber_Check(o)) {
                 Py_XDECREF(o);
-                SWIG_exception_fail(SWIG_TypeError, "Sequence elements must be numbers");
+                %argument_fail(SWIG_TypeError, "Sequence[float]", $symname, $argnum);
             }
             temp.ptr()[i] = (float)PyFloat_AsDouble(o);
             Py_DECREF(o);
@@ -388,17 +414,25 @@ CS_VECTOR_OPS(4);
         $1 = &temp;
     }
 }
-%typecheck(SWIG_TYPECHECK_POINTER) const TYPE& {
-    // actual check in the typemap, just skip strings here
-    $1 = PyUnicode_Check($input) == 0;
+%typecheck(SWIG_TYPECHECK_STRING) const TYPE& {
+    if (PySequence_Check($input))
+    {
+        int len = PySequence_Length($input);
+        $1 = (LEN_CHECK);
+    }
+    else {
+        $1 = false;
+    }
 }
 %enddef
 TYPEMAP_SEQUENCE_FOR(Ogre::Vector2, len == 2)
 TYPEMAP_SEQUENCE_FOR(Ogre::Vector3, len == 3)
 TYPEMAP_SEQUENCE_FOR(Ogre::Vector4, len == 4)
+TYPEMAP_SEQUENCE_FOR(Ogre::Quaternion, len == 4)
 TYPEMAP_SEQUENCE_FOR(Ogre::ColourValue, len >= 3 && len <= 4)
 #endif
 
+%ignore Ogre::Matrix3::Orthonormalize;
 %include "OgreMatrix3.h"
 ADD_REPR(Matrix3)
 %extend Ogre::Matrix3
@@ -416,6 +450,7 @@ ADD_REPR(Matrix4)
     Ogre::Vector4 operator*(const Ogre::Vector4& v) { return *$self * v; }
     Ogre::Vector3 operator*(const Ogre::Vector3& v) { return *$self * v; }
     Ogre::Matrix4 operator*(const Ogre::Matrix4& m) { return *$self * m; }
+    Ogre::Matrix4 operator*(const Ogre::Affine3& m) { return *$self * m; }
     Ogre::Matrix4 operator+(const Ogre::Matrix4& m) { return *$self + m; }
     Ogre::Matrix4 operator-(const Ogre::Matrix4& m) { return *$self - m; }
     Ogre::Real __getitem__(int row, int column) { return (*$self)[row][column]; }
@@ -426,6 +461,7 @@ ADD_REPR(Affine3)
     Ogre::Vector4 operator*(const Ogre::Vector4& v) { return *$self * v; }
     Ogre::Vector3 operator*(const Ogre::Vector3& v) { return *$self * v; }
     Ogre::Affine3 operator*(const Ogre::Affine3& m) { return *$self * m; }
+    Ogre::Matrix4 operator*(const Ogre::Matrix4& m) { return *$self * m; }
 }
 %include "OgreQuaternion.h"
 ADD_REPR(Quaternion)
@@ -494,8 +530,10 @@ SHARED_PTR(FileHandleDataStream);
 %feature("director") Ogre::MeshSerializerListener;
 %feature("director") Ogre::ResourceLoadingListener;
 // More Data Types
+%ignore Ogre::ColourValue::getHSB; // deprecated
 %include "OgreColourValue.h"
 ADD_REPR(ColourValue)
+%ignore Ogre::PixelUtil::unpackColour(ColourValue*, PixelFormat, const void*);
 %include "OgrePixelFormat.h"
 #ifdef SWIGCSHARP
 %extend Ogre::PixelBox
@@ -515,11 +553,6 @@ ADD_REPR(ColourValue)
 
 %include "OgreNameGenerator.h"
 %include "OgreController.h"
-%ignore Ogre::RenderSystemCapabilities::setVertexTextureUnitsShared;
-%ignore Ogre::RenderSystemCapabilities::getVertexTextureUnitsShared;
-%rename("$ignore", regextarget=1) ".*ProgramConstantIntCount.*";
-%rename("$ignore", regextarget=1) ".*ProgramConstantBoolCount.*";
-%include "OgreRenderSystemCapabilities.h"
 %ignore Ogre::GpuProgramParameters::hasPassIterationNumber; // deprecated
 %ignore Ogre::GpuProgramParameters::getPassIterationNumberIndex; // deprecated
 %ignore Ogre::GpuProgramParameters::setConstantFromTime;
@@ -527,9 +560,13 @@ ADD_REPR(ColourValue)
 %ignore Ogre::GpuSharedParameters::getConstantDefinitionIterator;
 SHARED_PTR(GpuProgramParameters);
 %include "OgreGpuProgramParams.h"
+%ignore Ogre::Image::getFileExtFromMagic;
 %include "OgreImage.h"
 %include "OgreBillboard.h"
+%ignore Ogre::Particle::hasOwnDimensions ; // deprecated
 %include "OgreParticle.h"
+%apply unsigned int* OUTPUT { unsigned int* result };
+%ignore Ogre::HardwareOcclusionQuery::getLastQuerysPixelcount; // deprecated
 %include "OgreHardwareOcclusionQuery.h"
 SHARED_PTR(HardwareBuffer);
 %include "OgreHardwareBuffer.h"
@@ -551,13 +588,23 @@ SHARED_PTR(StringInterface);
     %include "OgreResource.h"
         SHARED_PTR(Texture);
         %ignore Ogre::Texture::setTreatLuminanceAsAlpha;
+
+        #ifdef SWIGCSHARP
+        // correct out IntPtr for void* pData output parameter
+        %typemap(imtype, out="global::System.IntPtr") void *pData "out global::System.IntPtr"
+        %typemap(cstype, out="$csclassname") void *pData "out global::System.IntPtr"
+        %typemap(csin) void *pData "out $csinput"
+        %typecheck(SWIG_TYPECHECK_INT64_PTR) void *pData ""
+        #endif
+
         %include "OgreTexture.h"
         SHARED_PTR(GpuProgram);
         %ignore Ogre::GpuProgram::setAdjacencyInfoRequired;
         %include "OgreGpuProgram.h"
             SHARED_PTR(HighLevelGpuProgram);
             %include "OgreHighLevelGpuProgram.h"
-%ignore Ogre::PreApplyTextureAliasesScriptCompilerEvent;
+%include "OgreRenderSystemCapabilities.h"
+%ignore getPropertyName;
 %include "OgreScriptCompiler.h"
 %ignore Ogre::TextureUnitState::setCubicTexture;
 %ignore Ogre::TextureUnitState::setCubicTextureName;
@@ -568,10 +615,11 @@ SHARED_PTR(StringInterface);
 %ignore Ogre::TextureUnitState::setIsAlpha;
 %ignore Ogre::TextureUnitState::setTextureNameAlias;
 %ignore Ogre::TextureUnitState::getTextureNameAlias;
+%ignore Ogre::TextureUnitState::setAnimatedTextureName( const String* const, size_t, Real = 0 );
 %include "OgreTextureUnitState.h"
-%template(ControllerReal) Ogre::Controller<Ogre::Real>;
-%template(ControllerValueRealPtr) Ogre::SharedPtr<Ogre::ControllerValue<Ogre::Real> >;
-%template(ControllerFunctionPtr) Ogre::SharedPtr<Ogre::ControllerFunction<Ogre::Real> >;
+%template(ControllerFloat) Ogre::Controller<float>;
+%template(ControllerValueFloatPtr) Ogre::SharedPtr<Ogre::ControllerValue<float> >;
+%template(ControllerFunctionPtr) Ogre::SharedPtr<Ogre::ControllerFunction<float> >;
 %include "OgreControllerManager.h"
 %include "OgrePredefinedControllers.h"
 SHARED_PTR(Compositor);
@@ -588,12 +636,11 @@ SHARED_PTR(Compositor);
 %ignore Ogre::CompositionTargetPass::getNumPasses;
 %ignore Ogre::CompositionTargetPass::getPassIterator;
 %include "OgreCompositionTargetPass.h"
-%include "OgreResourceBackgroundQueue.h"
-SHARED_PTR(HardwareBuffer);
 SHARED_PTR(HardwareVertexBuffer);
 #ifdef SWIGPYTHON
 %template(VertexElementList) std::list<Ogre::VertexElement>;
 #endif
+%ignore Ogre::VertexElement::getBestColourVertexElementType;
 %include "OgreHardwareVertexBuffer.h"
 SHARED_PTR(HardwareIndexBuffer);
 %include "OgreHardwareIndexBuffer.h"
@@ -623,11 +670,11 @@ SHARED_PTR(HardwarePixelBuffer);
     // ambiguity as enums are just ints
     %ignore Ogre::TextureManager::createManual(const String&, const String&,TextureType,uint,uint,int,PixelFormat,int);
     %ignore Ogre::TextureManager::createManual(const String&, const String&,TextureType,uint,uint,int,PixelFormat);
+    %ignore Ogre::TextureManager::load(const String&, const String&,TextureType,int,float,bool,PixelFormat=PF_UNKNOWN,bool=false);
     %include "OgreTextureManager.h"
+    %ignore Ogre::GpuProgramManager::getByName(const String&, const String&,bool) const;
     %include "OgreGpuProgramManager.h"
     %include "OgreHighLevelGpuProgramManager.h"
-SHARED_PTR(UnifiedHighLevelGpuProgram);
-%include "OgreUnifiedHighLevelGpuProgram.h"
 // animations
 %ignore Ogre::VertexPoseKeyFrame::getPoseReferenceIterator;
 %include "OgreKeyFrame.h"
@@ -650,6 +697,10 @@ SHARED_PTR(UnifiedHighLevelGpuProgram);
     template<> struct traits<Ogre::Camera> {
         typedef pointer_category category;
         static const char* type_name() { return "Ogre::Camera"; }
+    };
+    template<> struct traits<Ogre::StaticGeometry> {
+        typedef pointer_category category;
+        static const char* type_name() { return "Ogre::StaticGeometry"; }
     };
     }
 %}
@@ -684,26 +735,27 @@ SHARED_PTR(Skeleton);
 SHARED_PTR(Material);
 %template(TechniqueList) std::vector<Ogre::Technique*>;
 %include "OgreMaterial.h"
-%ignore Ogre::RenderSystem::_setTextureUnitFiltering;
-%ignore Ogre::RenderSystem::_setTextureAddressingMode;
 %ignore Ogre::RenderSystem::_setSceneBlending;
 %ignore Ogre::RenderSystem::_setSeparateSceneBlending;
-%ignore Ogre::RenderSystem::_setDepthBufferCheckEnabled;
-%ignore Ogre::RenderSystem::_setDepthBufferWriteEnabled;
-%ignore Ogre::RenderSystem::_setDepthBufferFunction;
 %ignore Ogre::RenderSystem::_setColourBufferWriteEnabled;
 %ignore Ogre::RenderSystem::_setFog;
 %ignore Ogre::RenderSystem::_setWorldMatrix;
 %ignore Ogre::RenderSystem::_setViewMatrix;
-%ignore Ogre::RenderSystem::_setVertexTexture;
 %ignore Ogre::RenderSystem::_setProjectionMatrix;
 %ignore Ogre::RenderSystem::getRenderTargetIterator;
 %ignore Ogre::RenderSystem::getColourVertexElementType;
 %ignore Ogre::RenderSystem::setStencilCheckEnabled;
 %ignore Ogre::RenderSystem::setStencilBufferParams;
-%ignore Ogre::RenderSystem::getDisplayMonitorCount;
+%ignore Ogre::RenderSystem::setGlobalInstanceCount;
+%ignore Ogre::RenderSystem::getGlobalInstanceCount;
+%ignore Ogre::RenderSystem::setGlobalInstanceVertexDeclaration;
+%ignore Ogre::RenderSystem::getGlobalInstanceVertexDeclaration;
+%ignore Ogre::RenderSystem::setGlobalInstanceVertexBuffer;
+%ignore Ogre::RenderSystem::getGlobalInstanceVertexBuffer;
+%ignore Ogre::RenderSystem::setScissorTest(bool, uint32, uint32 = 0, uint32 = 800, uint32 = 600);
 %include "OgreRenderSystem.h"
 %include "OgreCompositorManager.h"
+%include "OgreCompositorLogic.h"
 #ifdef SWIGJAVA
 %ignore Ogre::CompositorInstance::Listener; // issue with converting shared_ptr<Material>
 #endif
@@ -735,17 +787,18 @@ SHARED_PTR(Material);
         %ignore Ogre::RibbonTrail::getNodeIterator;
         %include "OgreRibbonTrail.h"
     %ignore Ogre::BillboardSet::setTextureCoords(const FloatRect*, uint16);
-    %ignore Ogre::BillboardSet::getTextureCoords(uint16*);
     %include "OgreBillboardSet.h"
     %include "OgreMovablePlane.h"
     %ignore Ogre::Light::setPosition;
     %ignore Ogre::Light::getPosition;
     %ignore Ogre::Light::getDirection;
+    %ignore Ogre::Light::_deriveShadowFarClipDistance(const Camera*) const;
     %include "OgreLight.h"
     %ignore Ogre::Node::getChildIterator;
     %template(NodeList) std::vector<Ogre::Node*>;
     %include "OgreNode.h"
         %include "OgreBone.h"
+        %include "OgreTagPoint.h"
         %ignore Ogre::SceneNode::getAttachedObjectIterator;
         %template(MovableObjectList) std::vector<Ogre::MovableObject*>;
         %include "OgreSceneNode.h"
@@ -762,7 +815,6 @@ SHARED_PTR(Material);
         %include "OgreShadowCameraSetupPSSM.h"
             %template(SplitPointList) std::vector<Ogre::Real>;
     %ignore Ogre::Frustum::getFrustumExtents(Real&, Real& ,Real& ,Real&) const;
-    %ignore Ogre::Frustum::getProjectionMatrixRS;
     %include "OgreFrustum.h"
         %ignore Ogre::Camera::setPosition;
         %ignore Ogre::Camera::getPosition;
@@ -786,9 +838,15 @@ SHARED_PTR(Material);
         ADD_REPR(Camera)
     %include "OgreManualObject.h"
     %template(SubEntityList) std::vector<Ogre::SubEntity*>;
-    %ignore Ogre::Entity::getAttachedObjectIterator;
     %include "OgreEntity.h"
+    %ignore Ogre::SubEntity::getAttachedObjectIterator;
+    %ignore Ogre::SubEntity::setIndexDataStartIndex;
+    %ignore Ogre::SubEntity::getIndexDataStartIndex;
+    %ignore Ogre::SubEntity::setIndexDataEndIndex;
+    %ignore Ogre::SubEntity::getIndexDataEndIndex;
     %include "OgreSubEntity.h"
+    %ignore Ogre::ParticleSystemRenderer::_createVisualData;
+    %ignore Ogre::ParticleSystemRenderer::_destroyVisualData;
     %include "OgreParticleSystemRenderer.h"
     SHARED_PTR(ParticleSystem);
     %ignore Ogre::ParticleSystem::_getIterator;
@@ -818,15 +876,43 @@ SHARED_PTR(Material);
 %template(SubMeshList) std::vector<Ogre::SubMesh*>;
 %apply unsigned short& OUTPUT { unsigned short& outSourceCoordSet, unsigned short& outIndex };
 SHARED_PTR(Mesh);
+%ignore Ogre::Mesh::buildTangentVectors(VertexElementSemantic,unsigned short=0,unsigned short=0,bool=false,bool=false,bool=false);
+%ignore Ogre::Mesh::suggestTangentVectorBuildParams(VertexElementSemantic,unsigned short&,unsigned short&);
 %include "OgreMesh.h"
 %ignore Ogre::SubMesh::getBoneAssignmentIterator;
-%ignore Ogre::SubMesh::getAliasTextureIterator;
-%ignore Ogre::SubMesh::removeAllTextureAliases;
 %include "OgreSubMesh.h"
 %ignore Ogre::StaticGeometry::getRegionIterator;
 %ignore Ogre::StaticGeometry::Region::getLODIterator;
 %ignore Ogre::StaticGeometry::MaterialBucket::getGeometryIterator;
 %ignore Ogre::StaticGeometry::LODBucket::getMaterialIterator;
+#ifdef SWIGPYTHON
+%{
+    // this is a workaround for the following map
+    namespace swig {
+    template<> struct traits<Ogre::StaticGeometry::Region> {
+        typedef pointer_category category;
+        static const char* type_name() { return "Ogre::StaticGeometry::Region"; }
+    };
+    }
+%}
+#endif
+#ifndef SWIGJAVA
+%template(RegionMap) std::map<uint32_t, Ogre::StaticGeometry::Region*>;
+#endif
+#ifdef SWIGPYTHON
+%{
+    // this is a workaround for the following map
+    namespace swig {
+    template<> struct traits<Ogre::StaticGeometry::MaterialBucket> {
+        typedef pointer_category category;
+        static const char* type_name() { return "Ogre::StaticGeometry::MaterialBucket"; }
+    };
+    }
+%}
+#endif
+%template(MaterialBucketMap) std::map<std::string, Ogre::StaticGeometry::MaterialBucket*>;
+%template(LODBucketList) std::vector<Ogre::StaticGeometry::LODBucket*>;
+%template(GeometryBucketList) std::vector<Ogre::StaticGeometry::GeometryBucket*>;
 %include "OgreStaticGeometry.h"
 %include "OgrePatchSurface.h"
     SHARED_PTR(PatchMesh);
@@ -864,8 +950,9 @@ SHARED_PTR(Mesh);
 %ignore Ogre::Viewport::getActualDimensions(int&, int& ,int& ,int&) const;
 %include "OgreViewport.h"
 %ignore Ogre::CompositorChain::getNumCompositors;
-%ignore Ogre::CompositorChain::getCompositor;
+%ignore Ogre::CompositorChain::getCompositor(size_t) const;
 %ignore Ogre::CompositorChain::getCompositors;
+%template(CompositorInstanceList) std::vector<Ogre::CompositorInstance*>;
 %include "OgreCompositorChain.h"
 %ignore Ogre::RenderQueueGroup::getIterator;
 %include "OgreRenderQueueSortingGrouping.h"
@@ -875,32 +962,64 @@ SHARED_PTR(Mesh);
 %ignore Ogre::SceneManager::getMovableObjectIterator;
 %ignore Ogre::SceneManager::getShadowTextureCount;
 %ignore Ogre::SceneManager::getShadowTextureConfigIterator;
+%ignore Ogre::SceneManager::getShadowCasterBoundsInfo;
+%ignore Ogre::SceneManager::getSkyDomeGenParameters;
+%ignore Ogre::SceneManager::getSkyDomeNode;
+%ignore Ogre::SceneManager::isSkyDomeEnabled;
+%ignore Ogre::SceneManager::setSkyDomeEnabled;
+%ignore Ogre::SceneManager::getSkyBoxGenParameters;
+%ignore Ogre::SceneManager::getSkyBoxNode;
+%ignore Ogre::SceneManager::isSkyBoxEnabled;
+%ignore Ogre::SceneManager::setSkyBoxEnabled;
+%ignore Ogre::SceneManager::getSkyPlaneGenParameters;
+%ignore Ogre::SceneManager::getSkyPlaneNode;
+%ignore Ogre::SceneManager::isSkyPlaneEnabled;
+%ignore Ogre::SceneManager::setSkyPlaneEnabled;
 %newobject Ogre::SceneManager::createRayQuery(const Ray&, uint32 mask);
 %newobject Ogre::SceneManager::createRayQuery(const Ray&);
 %rename(SceneManager_Listener) Ogre::SceneManager::Listener;
 %template(MovableObjectMap) std::map<std::string, Ogre::MovableObject*>;
+%template(StaticGeometryMap) std::map<std::string, Ogre::StaticGeometry*>;
 %template(CameraMap) std::map<std::string, Ogre::Camera*>;
 %include "OgreSceneManager.h"
-%ignore Ogre::SceneManagerEnumerator::createSceneManager(uint16);
-%ignore Ogre::SceneManagerEnumerator::createSceneManager(uint16, const String&);
-%ignore Ogre::SceneManagerEnumerator::getSceneManagerIterator;
-%ignore Ogre::SceneManagerEnumerator::getMetaDataIterator;
 %include "OgreDefaultDebugDrawer.h"
-%include "OgreSceneManagerEnumerator.h"
 %include "OgreConfigDialog.h"
 %template(RenderSystemList) std::vector<Ogre::RenderSystem*>;
-%ignore Ogre::Root::getSceneManagerMetaDataIterator;
-%ignore Ogre::Root::getSceneManagerIterator;
 %ignore Ogre::Root::createSceneManager(uint16);
 %ignore Ogre::Root::createSceneManager(uint16, const String&);
 %ignore Ogre::Root::getMovableObjectFactoryIterator;
-%ignore Ogre::Root::getDisplayMonitorCount;
+#ifdef SWIGPYTHON
+%{
+class ThreadAllowFrameListener : public Ogre::FrameListener {
+    PyThreadState* _save = 0;
+public:
+    bool frameRenderingQueued(const Ogre::FrameEvent& evt)
+    {
+        if(!_save)
+            _save = PyEval_SaveThread();
+        return true;
+    }
+    bool frameEnded(const Ogre::FrameEvent& evt)
+    {
+        if(_save) {
+            PyEval_RestoreThread(_save);
+            _save = 0;
+        }
+        return true;
+    }
+};
+%}
+%extend Ogre::Root {
+    void allowPyThread()
+    {
+        static ThreadAllowFrameListener listener;
+        $self->addFrameListener(&listener);
+    }
+}
+#endif
 %include "OgreRoot.h"
-// dont wrap: platform specific
-// %include "OgreWindowEventUtilities.h"
-// %include "OgreTimer.h"
 // dont wrap: not useful in high level languages
-// %include "OgreRadixSort.h"
+// %include "OgreTimer.h"
 // %include "OgreString.h"
 // %include "OgreStringConverter.h"
 // %include "OgreProfiler.h"

@@ -9,15 +9,15 @@
 #  ifndef _OgreExport
 #    ifdef OgreMain_EXPORTS
         /* We are building this library */
-#      define _OgreExport 
+#      define _OgreExport __attribute__((visibility("default")))
 #    else
         /* We are using this library */
-#      define _OgreExport 
+#      define _OgreExport __attribute__((visibility("default")))
 #    endif
 #  endif
 
 #  ifndef _OgrePrivate
-#    define _OgrePrivate 
+#    define _OgrePrivate __attribute__((visibility("hidden")))
 #  endif
 #endif
 

@@ -162,8 +162,6 @@ namespace Ogre {
         bool mIteratePerLight : 1;
         /// Should it only be run for a certain light type?
         bool mRunOnlyForOneLightType : 1;
-        /// Normalisation
-        bool mNormaliseNormals : 1;
         bool mPolygonModeOverrideable : 1;
         bool mFogOverride : 1;
         /// Is this pass queued for deletion?
@@ -222,8 +220,7 @@ namespace Ogre {
         typedef std::vector<unsigned short> ContentTypeLookup;
         mutable ContentTypeLookup mShadowContentTypeLookup;
 
-        /// Vertex program details
-        std::unique_ptr<GpuProgramUsage> mProgramUsage[GPT_COUNT];
+        std::unique_ptr<GpuProgramUsage> mProgramUsage[GPT_PIPELINE_COUNT];
         /// Number of pass iterations to perform
         size_t mPassIterationCount;
         /// Point size, applies when not using per-vertex point size
@@ -481,9 +478,14 @@ namespace Ogre {
 
             When performing point rendering or point sprite rendering,
             point size can be attenuated with distance. The equation for
-            doing this is 
+            doing this is:
             
-            $$attenuation = 1 / (constant + linear * dist + quadratic * d^2)$$
+            \f[ S_a = V_h \cdot S \cdot \frac{1}{\sqrt{constant + linear \cdot d + quadratic \cdot d^2}} \f]
+
+            Where
+            - \f$d\f$ is the distance from the camera to the point
+            - \f$S\f$ is the point size parameter
+            - \f$V_h\f$ is the viewport height in pixels
 
             For example, to disable distance attenuation (constant screensize)
             you would set constant to 1, and linear and quadratic to 0. A
@@ -1335,24 +1337,6 @@ namespace Ogre {
             @param variabilityMask A mask of GpuParamVariability which identifies which autos will need updating
         */
         void _updateAutoParams(const AutoParamDataSource* source, uint16 variabilityMask) const;
-
-        /** If set to true, this forces normals to be normalised dynamically
-            by the hardware for this pass.
-
-            This option can be used to prevent lighting variations when scaling an
-            object - normally because this scaling is hardware based, the normals
-            get scaled too which causes lighting to become inconsistent. By default the
-            SceneManager detects scaled objects and does this for you, but
-            this has an overhead so you might want to turn that off through
-            Ogre::SceneManager::setNormaliseNormalsOnScale(false) and only do it per-Pass
-            when you need to.
-
-            @deprecated Only used by fixed function APIs. Use shaders if you rely on this.
-        */
-        OGRE_DEPRECATED void setNormaliseNormals(bool normalise) { mNormaliseNormals = normalise; }
-
-        /** Returns true if this pass has auto-normalisation of normals set. */
-        bool getNormaliseNormals(void) const {return mNormaliseNormals; }
 
         /** Static method to retrieve all the Passes which need their
             hash values recalculated.

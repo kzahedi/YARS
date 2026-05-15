@@ -52,10 +52,14 @@ namespace Ogre {
         GPT_GEOMETRY_PROGRAM,
         GPT_DOMAIN_PROGRAM,
         GPT_HULL_PROGRAM,
-        GPT_COMPUTE_PROGRAM
+        GPT_MESH_PROGRAM, // aliases with vertex
+        GPT_COMPUTE_PROGRAM, // aliases with fragment
+        GPT_TASK_PROGRAM
     };
     enum {
-        GPT_COUNT = GPT_COMPUTE_PROGRAM + 1
+        GPT_COUNT = GPT_TASK_PROGRAM + 1,
+        /// max programs that can be active in a pipeline (e.g compute is separate)
+        GPT_PIPELINE_COUNT = GPT_HULL_PROGRAM + 1
     };
 
     /** Defines a program which runs on the GPU such as a vertex or fragment program.
@@ -265,11 +269,6 @@ namespace Ogre {
         texture fetch from the hardware.
     */
     virtual bool isVertexTextureFetchRequired(void) const { return mVertexTextureFetch; }
-
-    /// @deprecated use OT_DETAIL_ADJACENCY_BIT
-    OGRE_DEPRECATED virtual void setAdjacencyInfoRequired(bool r) { mNeedsAdjacencyInfo = r; }
-    /// @deprecated use OT_DETAIL_ADJACENCY_BIT
-    virtual bool isAdjacencyInfoRequired(void) const { return mNeedsAdjacencyInfo; }
 
     /** Get a reference to the default parameters which are to be used for all
         uses of this program.

@@ -155,7 +155,7 @@ namespace Ogre {
         virtual Bone* createBone(const String& name, unsigned short handle);
 
         /** Returns the number of bones in this skeleton. */
-        virtual unsigned short getNumBones(void) const;
+        unsigned short getNumBones(void) const { return (unsigned short)mBoneList.size(); }
 
         typedef std::vector<Bone*> BoneList;
         typedef VectorIterator<BoneList> BoneIterator;
@@ -185,18 +185,22 @@ namespace Ogre {
         }
 
         /** Gets a bone by it's handle. */
-        virtual Bone* getBone(unsigned short handle) const;
+        Bone* getBone(unsigned short handle) const
+        {
+            assert(handle < mBoneList.size() && "Index out of bounds");
+            return mBoneList[handle];
+        }
 
         /** Gets a bone by it's name. */
-        virtual Bone* getBone(const String& name) const;
+        Bone* getBone(const String& name) const;
 
         /** Returns whether this skeleton contains the named bone. */
-        virtual bool hasBone(const String& name) const;
+        bool hasBone(const String& name) const;
 
         /** Sets the current position / orientation to be the 'binding pose' i.e. the layout in which 
             bones were originally bound to a mesh.
         */
-        virtual void setBindingPose(void);
+        void setBindingPose(void);
 
         /** Resets the position and orientation of all bones in this skeleton to their original binding position.
 
@@ -207,11 +211,10 @@ namespace Ogre {
             too, which is normally not done to allow the manual state to persist even 
             when keyframe animation is applied.
         */
-        virtual void reset(bool resetManualBones = false);
+        void reset(bool resetManualBones = false);
 
         /** Creates a new Animation object for animating this skeleton. 
-        @param name The name of this animation
-        @param length The length of the animation in seconds
+        @copydetails AnimationContainer::createAnimation
         */
         Animation* createAnimation(const String& name, Real length) override;
 
@@ -239,10 +242,7 @@ namespace Ogre {
             const LinkedSkeletonAnimationSource** linker = 0) const;
 
 
-        /** Returns whether this skeleton contains the named animation. */
         bool hasAnimation(const String& name) const override;
-
-        /** Removes an Animation from this skeleton. */
         void removeAnimation(const String& name) override;
 
         /** Changes the state of the skeleton to reflect the application of the passed in collection of animations.
@@ -276,9 +276,8 @@ namespace Ogre {
             be at least as large as the number of bones.
             Assumes animation has already been updated.
         */
-        virtual void _getBoneMatrices(Affine3* pMatrices);
+        void _getBoneMatrices(Affine3* pMatrices);
 
-        /** Gets the number of animations on this skeleton. */
         unsigned short getNumAnimations(void) const override;
 
         /** Gets a single animation by index. 
@@ -290,9 +289,9 @@ namespace Ogre {
 
 
         /** Gets the animation blending mode which this skeleton will use. */
-        virtual SkeletonAnimationBlendMode getBlendMode() const;
+        SkeletonAnimationBlendMode getBlendMode() const { return mBlendState; }
         /** Sets the animation blending mode this skeleton will use. */
-        virtual void setBlendMode(SkeletonAnimationBlendMode state);
+        void setBlendMode(SkeletonAnimationBlendMode state) { mBlendState = state; }
 
         /// Updates all the derived transforms in the skeleton
         virtual void _updateTransforms(void);
@@ -422,7 +421,6 @@ namespace Ogre {
 
     protected:
         /// Storage of animations, lookup by name
-        typedef std::map<String, Animation*> AnimationList;
         AnimationList mAnimationsList;
     private:
         /// Lookup by bone name
@@ -438,8 +436,6 @@ namespace Ogre {
         /// List of references to other skeletons to use animations from 
         mutable LinkedSkeletonAnimSourceList mLinkedSkeletonAnimSourceList;
 
-        /// Bone automatic handles
-        unsigned short mNextAutoHandle;
         SkeletonAnimationBlendMode mBlendState;
         /// Manual bones dirty?
         bool mManualBonesDirty;
@@ -454,7 +450,7 @@ namespace Ogre {
         void deriveRootBone(void) const;
 
         /// Debugging method
-        void _dumpContents(const String& filename);
+        _OgreExport friend std::ostream& operator<<(std::ostream& o, const Skeleton& s);
 
         void loadImpl() override {}
         void unloadImpl() override { unprepareImpl(); }
@@ -475,7 +471,7 @@ namespace Ogre {
         LinkedSkeletonAnimationSource(const String& skelName, Real scl)
             : skeletonName(skelName), scale(scl) {}
             LinkedSkeletonAnimationSource(const String& skelName, Real scl, 
-                SkeletonPtr skelPtr)
+                const SkeletonPtr& skelPtr)
                 : skeletonName(skelName), pSkeleton(skelPtr), scale(scl) {}
     };
     /** @} */

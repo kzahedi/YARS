@@ -62,21 +62,26 @@ namespace Ogre {
         /// Mipmaps will be automatically generated for this texture
         TU_AUTOMIPMAP = 0x10,
         /** This texture will be a render target, i.e. used as a target for render to texture
-            setting this flag will ignore all other texture usages except TU_AUTOMIPMAP, TU_UAV, TU_NOT_SRV */
+            setting this flag will ignore all other texture usages except TU_AUTOMIPMAP, TU_UNORDERED_ACCESS, TU_NOT_SAMPLED */
         TU_RENDERTARGET = 0x20,
-        /// Texture would not be used as Shader Resource View, i.e. as regular texture.
-        /// That flag could be combined with TU_RENDERTARGET or TU_UAV to remove possible limitations on some hardware
-        TU_NOT_SRV = 0x40,
+        /// Texture will not be sampled inside a shader i.e. used as regular texture.
+        /// When used with TU_RENDERTARGET this can improve performance and compatibility with FL9.1 hardware
+        TU_NOT_SAMPLED = 0x40,
         /// Texture can be bound as an Unordered Access View
         /// (imageStore/imageRead/glBindImageTexture in GL jargon)
         TU_UNORDERED_ACCESS = 0x80,
-        /// Texture can be used as an UAV, but not as a regular texture.
-        TU_UAV_NOT_SRV = TU_UNORDERED_ACCESS | TU_NOT_SRV,
+        /// Create only a single render target which will be used for all layers
+        /// only relevant for layered textures like 2D arrays and cube maps
+        TU_TARGET_ALL_LAYERS = 0x100,
         /// Default to automatic mipmap generation static textures
         TU_DEFAULT = TU_AUTOMIPMAP | HBU_GPU_ONLY,
 
         /// @deprecated
-        TU_NOTSHADERRESOURCE = TU_NOT_SRV,
+        TU_UAV_NOT_SRV = TU_UNORDERED_ACCESS | TU_NOT_SAMPLED,
+        /// @deprecated
+        TU_NOT_SRV = TU_NOT_SAMPLED,
+        /// @deprecated
+        TU_NOTSHADERRESOURCE = TU_NOT_SAMPLED,
         /// @deprecated
         TU_UAV = TU_UNORDERED_ACCESS
     };
@@ -121,12 +126,12 @@ namespace Ogre {
 
     /** Abstract class representing a Texture resource.
 
-            The actual concrete subclass which will exist for a texture
-            is dependent on the rendering system in use (Direct3D, OpenGL etc).
-            This class represents the commonalities, and is the one 'used'
-            by programmers even though the real implementation could be
-            different in reality. Texture objects are created through
-            the 'create' method of the TextureManager concrete subclass.
+        The actual concrete subclass which will exist for a texture
+        is dependent on the rendering system in use (Direct3D, OpenGL etc).
+        This class represents the commonalities, and is the one 'used'
+        by programmers even though the real implementation could be
+        different in reality. Texture objects are created through
+        the 'create' method of the TextureManager concrete subclass.
      */
     class _OgreExport Texture : public Resource
     {
@@ -143,6 +148,12 @@ namespace Ogre {
         /** Gets the type of texture 
         */
         TextureType getTextureType(void) const { return mTextureType; }
+
+        /** D3D11 only: set a shared surface to use for this texture before loading
+         *
+         * Useful for WPF interop
+         */
+        virtual void _setD3D11Surface(void* surface) {}
 
         /** Gets the number of mipmaps to be used for this texture.
         */
@@ -287,9 +298,6 @@ namespace Ogre {
             called for you.
         */
         void createInternalResources(void);
-
-        /// @deprecated use unload() instead
-        void freeInternalResources(void);
         
         /** Copies (and maybe scales to fit) the contents of this texture to
             another texture. */
@@ -381,7 +389,13 @@ namespace Ogre {
         /** Return the number of faces this texture has. This will be 6 for a cubemap
             texture and 1 for a 1D, 2D or 3D one.
         */
-        uint32 getNumFaces() const;
+        uint32 getNumFaces() const { return mTextureType == TEX_TYPE_CUBE_MAP ? 6 : 1; }
+
+        /// Returns 6 for cubemaps and the the depth otherwise
+        uint32 getNumLayers() const { return mTextureType == TEX_TYPE_CUBE_MAP ? 6 : mDepth; }
+
+        /// Convenience method for unified cubemap and 2D array access
+        RenderTarget* getRenderTarget(size_t slice=0, size_t mipmap=0);
 
         /** Return hardware pixel buffer for a surface. This buffer can then
             be used to copy data from and to a particular level of the texture.
@@ -395,7 +409,7 @@ namespace Ogre {
             @remarks The buffer is invalidated when the resource is unloaded or destroyed.
             Do not use it after the lifetime of the containing texture.
         */
-        virtual const HardwarePixelBufferSharedPtr& getBuffer(size_t face=0, size_t mipmap=0);
+        virtual const HardwarePixelBufferPtr& getBuffer(size_t face=0, size_t mipmap=0);
 
 
         /** Populate an Image with the contents of this texture. 
@@ -461,33 +475,18 @@ namespace Ogre {
         PixelFormat mSrcFormat;
         uint32 mSrcWidth, mSrcHeight, mSrcDepth;
 
-        PixelFormat mDesiredFormat;
-        unsigned short mDesiredIntegerBitDepth;
-        unsigned short mDesiredFloatBitDepth;
-
         bool mTreatLuminanceAsAlpha;
         bool mInternalResourcesCreated;
         bool mMipmapsHardwareGenerated;
         bool mHwGamma;
 
-        /// vector of images that should be loaded (cubemap/ texture array)
-        std::vector<String> mLayerNames;
         String mFSAAHint;
-
-        /** Vector of images that were pulled from disk by
-            prepareLoad but have yet to be pushed into texture memory
-            by loadImpl.  Images should be deleted by loadImpl and unprepareImpl.
-        */
-        typedef std::vector<Image> LoadedImages;
-        LoadedImages mLoadedImages;
 
         /// Vector of pointers to subsurfaces
         typedef std::vector<HardwarePixelBufferSharedPtr> SurfaceList;
         SurfaceList mSurfaceList;
 
         TextureType mTextureType;
-
-        void readImage(LoadedImages& imgs, const String& name, const String& ext, bool haveNPOT);
 
         void prepareImpl() override;
         void unprepareImpl() override;
@@ -505,6 +504,15 @@ namespace Ogre {
         */
         virtual void freeInternalResourcesImpl(void) = 0;
 
+        virtual HardwarePixelBufferPtr createSurface(uint32 face, uint32 mip, uint32 width, uint32 height, uint32 depth)
+        {
+            return nullptr;
+        }
+
+        /// internal method, create HardwarePixelBuffers for every face and
+        /// mipmap level. This method must be called after the texture object was created
+        void createSurfaceList(void);
+
         /** Default implementation of unload which calls freeInternalResources */
         void unloadImpl(void) override;
 
@@ -515,7 +523,23 @@ namespace Ogre {
         */
         uint32 getMaxMipmaps() const;
 
-        static const char* CUBEMAP_SUFFIXES[6];
+    private:
+        uchar mDesiredIntegerBitDepth;
+        uchar mDesiredFloatBitDepth;
+        PixelFormat mDesiredFormat;
+
+        /// vector of images that should be loaded (cubemap/ texture array)
+        std::vector<String> mLayerNames;
+
+        /** Vector of images that were pulled from disk by
+            prepareLoad but have yet to be pushed into texture memory
+            by loadImpl.  Images should be deleted by loadImpl and unprepareImpl.
+        */
+        typedef std::vector<Image> LoadedImages;
+        LoadedImages mLoadedImages;
+
+        void readImage(LoadedImages& imgs, const String& name, const String& ext, bool haveNPOT);
+        void freeInternalResources(void);
     };
     /** @} */
     /** @} */

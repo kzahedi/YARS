@@ -62,8 +62,7 @@ namespace Ogre {
         OverlaySystem();
         virtual ~OverlaySystem();
 
-        void renderQueueStarted(uint8 queueGroupId, const String& invocation,
-            bool& skipThisInvocation) override;
+        void preRenderQueues() override;
 
         void eventOccurred(const String& eventName, const NameValuePairList* parameters) override;
 

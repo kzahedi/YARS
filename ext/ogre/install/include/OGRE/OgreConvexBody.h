@@ -45,9 +45,9 @@ namespace Ogre
     */
     /** Holds a solid representation of a convex body.
 
-            Administers a convex body. All polygons of the body are convex and
-            planar. Several operations may be applied, ranging from intersection
-            to join where each result it itself a convex body.
+        Administers a convex body. All polygons of the body are convex and
+        planar. Several operations may be applied, ranging from intersection
+        to join where each result it itself a convex body.
     */
     class _OgreExport ConvexBody
     {
@@ -149,9 +149,6 @@ namespace Ogre
         /** Prints out the body with all its polygons.
         */
         _OgreExport friend std::ostream& operator<< ( std::ostream& strm, const ConvexBody& body );
-
-        /// @deprecated use operator<<
-        OGRE_DEPRECATED void logInfo() const;
 
         /// Initialise the internal polygon pool used to minimise allocations
         static void _initialisePool();

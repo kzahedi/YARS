@@ -80,6 +80,8 @@ namespace Ogre {
         GCT_SAMPLER2DSHADOW = BCT_SAMPLER + 7,
         GCT_SAMPLER2DARRAY = BCT_SAMPLER + 8,
         GCT_SAMPLER_EXTERNAL_OES = BCT_SAMPLER + 9,
+        GCT_SAMPLER2DARRAYSHADOW = BCT_SAMPLER + 10,
+        GCT_SAMPLERCUBESHADOW = BCT_SAMPLER + 11,
         GCT_MATRIX_2X2 = BCT_FLOAT + 5,
         GCT_MATRIX_2X3 = BCT_FLOAT + 6,
         GCT_MATRIX_2X4 = BCT_FLOAT + 7,
@@ -713,6 +715,8 @@ namespace Ogre {
                 matrices.
             */
             ACT_INVERSE_TRANSPOSE_WORLDVIEWPROJ_MATRIX,
+            /// For layered rendering: The current world, view & projection matrices concatenated
+            ACT_WORLDVIEWPROJ_MATRIX_ARRAY,
 
             // render target related values
             /** -1 if requires texture flipping, +1 otherwise. It's useful when you bypassed
@@ -761,13 +765,18 @@ namespace Ogre {
             ACT_LIGHT_DIFFUSE_COLOUR,
             /// Light specular colour (index determined by setAutoConstant call)
             ACT_LIGHT_SPECULAR_COLOUR,
-            /// Light attenuation parameters, Vector4(range, constant, linear, quadric)
+            /** Light attenuation parameters.
+             * Packed as `(range, constant, linear, quadric)`.
+             * For area lights this contains the height half-vector `(x, y, z, 0)` of the light in viewspace.
+             */
             ACT_LIGHT_ATTENUATION,
             /** Spotlight parameters.
-                Packed as `(innerFactor, outerFactor, falloff, isSpot)`
+                Packed as `(innerFactor, outerFactor, falloff, spotType)`
                 innerFactor and outerFactor are cos(angle/2)
-                The isSpot parameter is 0.0f for non-spotlights, 1.0f for spotlights.
-                Also for non-spotlights the inner and outer factors are 1 and nearly 1 respectively
+                The spotType parameter is 0.0f for non-spotlights, 1.0f for spotlights and 2.0f for
+                area spotlights.
+                For area lights this contains the width half-vector `(x, y, z, 2)` of the light in viewspace.
+                Also for non-spotlights the inner and outer factors are 1 and 0 respectively
             */
             ACT_SPOTLIGHT_PARAMS,
             /** A light position in world space (index determined by setAutoConstant call).
@@ -815,8 +824,8 @@ namespace Ogre {
             ACT_LIGHT_DIFFUSE_COLOUR_POWER_SCALED_ARRAY,
             /// Array of light specular colours scaled by light power (count set by extra param)
             ACT_LIGHT_SPECULAR_COLOUR_POWER_SCALED_ARRAY,
-            /// Array of light attenuation parameters, Vector4(range, constant, linear, quadric)
-            /// (count set by extra param)
+            /// Array of light attenuation parameters.
+            /// @copydetails #ACT_LIGHT_ATTENUATION (count set by extra param)
             ACT_LIGHT_ATTENUATION_ARRAY,
             /// Array of light positions in world space (count set by extra param)
             ACT_LIGHT_POSITION_ARRAY,
@@ -839,12 +848,10 @@ namespace Ogre {
                 (count set by extra param)
             */
             ACT_LIGHT_POWER_SCALE_ARRAY,
-            /** Spotlight parameters array of Vector4(innerFactor, outerFactor, falloff, isSpot)
-                innerFactor and outerFactor are cos(angle/2)
-                The isSpot parameter is 0.0f for non-spotlights, 1.0f for spotlights.
-                Also for non-spotlights the inner and outer factors are 1 and nearly 1 respectively.
-                (count set by extra param)
-            */
+            /** Spotlight parameters array
+             * @copydetails #ACT_SPOTLIGHT_PARAMS
+             * (count set by extra param)
+             */
             ACT_SPOTLIGHT_PARAMS_ARRAY,
 
             /** The derived ambient light colour, with 'r', 'g', 'b' components filled with
@@ -1134,8 +1141,8 @@ namespace Ogre {
             /// Point attenuation params.
             /// Packed as `(size, constant, linear, quadratic)`
             ACT_POINT_PARAMS,
-
-            ACT_UNKNOWN = 999
+            /// the LOD index as selected by the active LodStrategy
+            ACT_MATERIAL_LOD_INDEX,
         };
 
         /** Defines the type of the extra data item used by the auto constant.
@@ -1657,7 +1664,7 @@ namespace Ogre {
             @param name The name of the parameter
             @param val The value to set
         */
-        void setNamedConstant(const String& name, Real val);
+        void setNamedConstant(const String& name, float val);
         /// @overload
         void setNamedConstant(const String& name, int val);
         /// @overload
@@ -1761,11 +1768,10 @@ namespace Ogre {
             @param name The name of the auto constant
         */
         static const AutoConstantDefinition* getAutoConstantDefinition(const String& name);
-        /** gets the auto constant definition using an index into the auto constant definition array.
-            If the index is out of bounds then NULL is returned;
-            @param idx The auto constant index
+        /** gets the auto constant definition by auto constant type.
+            @param type The auto constant type
         */
-        static const AutoConstantDefinition* getAutoConstantDefinition(const size_t idx);
+        static const AutoConstantDefinition* getAutoConstantDefinition(AutoConstantType type);
         /** Returns the number of auto constant definitions
          */
         static size_t getNumAutoConstantDefinitions(void);

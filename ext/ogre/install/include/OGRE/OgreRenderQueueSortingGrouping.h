@@ -260,15 +260,8 @@ namespace Ogre {
 
         /// remove a pass entry from all collections
         void removePassEntry(Pass* p);
-
-        /// Internal method for adding a solid renderable
-        void addSolidRenderable(Technique* pTech, Renderable* rend, bool toNoShadowMap);
         /// Internal method for adding a solid renderable
         void addSolidRenderableSplitByLightType(Technique* pTech, Renderable* rend);
-        /// Internal method for adding an unsorted transparent renderable
-        void addUnsortedTransparentRenderable(Technique* pTech, Renderable* rend);
-        /// Internal method for adding a transparent renderable
-        void addTransparentRenderable(Technique* pTech, Renderable* rend);
 
     public:
         RenderPriorityGroup(RenderQueueGroup* parent, 
@@ -374,9 +367,9 @@ namespace Ogre {
     /** A grouping level underneath RenderQueue which groups renderables
     to be issued at coarsely the same time to the renderer.
 
-        Each instance of this class itself hold RenderPriorityGroup instances, 
-        which are the groupings of renderables by priority for fine control
-        of ordering (not required for most instances).
+    Each instance of this class itself hold RenderPriorityGroup instances,
+    which are the groupings of renderables by priority for fine control
+    of ordering (not required for most instances).
     */
     class _OgreExport RenderQueueGroup : public RenderQueueAlloc
     {
