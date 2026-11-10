@@ -40,3 +40,9 @@ frame*
 /ogre.cfg
 /plugins.cfg
 /resources.cfg
+
+# CMake in-source build output (committed by mistake in 2025-08, stripped from history 2026-11-10)
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake

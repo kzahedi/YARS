@@ -14,8 +14,8 @@ env:
 
 jobs:
   build-and-smoke:
-    name: macos-14 / GL3Plus (Ogre 14)
-    runs-on: macos-14
+    name: macos-15 / GL3Plus (Ogre 14)
+    runs-on: macos-15
     timeout-minutes: 60
     permissions:
       contents: write
@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ env.OGRE_INSTALL_PREFIX }}
-          key: ogre14-macos14-glx-${{ hashFiles('.gitmodules') }}-${{ hashFiles('ext/ogre-source/OgreMain/CMakeLists.txt') }}-v2-nofi
+          key: ogre14-macos15-glx-${{ hashFiles('.gitmodules') }}-${{ hashFiles('ext/ogre-source/OgreMain/CMakeLists.txt') }}-v2-nofi
 
       - name: Build Ogre 14 from submodule (dynamic)
         if: steps.ogre-cache.outputs.cache-hit != 'true'
@@ -76,7 +76,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ env.BULLET_INSTALL_PREFIX }}
-          key: bullet325-macos14-${{ hashFiles('.gitmodules') }}-v1
+          key: bullet325-macos15-${{ hashFiles('.gitmodules') }}-v1
 
       - name: Build Bullet 3.25 from submodule (source-built SIMD Bullet)
         if: steps.bullet-cache.outputs.cache-hit != 'true'
