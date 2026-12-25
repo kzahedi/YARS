@@ -90,7 +90,7 @@
        p.inDesiredValue = p.internalExternalMapping.invMap(p.exDesiredValue);
 
 # define SCALE_DOMAIN(p)\
-  if(p.controlType == DATA_ACTUATOR_CONTROL_ANGULAR)\
+  if(p.controlType == DATA_ACTUATOR_CONTROL_ANGULAR || p.controlType == DATA_ACTUATOR_CONTROL_FORCE)\
   {\
     p.deflection.min = DEG_TO_RAD(p.deflection.min);\
     p.deflection.max = DEG_TO_RAD(p.deflection.max);\
@@ -697,6 +697,7 @@ void DataGenericActuator::__setParameters(AxisParameter &p, DataParseElement *el
   if(p.type == YARS_STRING_POSITIONAL) p.controlType = DATA_ACTUATOR_CONTROL_POSITIONAL;
   if(p.type == YARS_STRING_ANGULAR)    p.controlType = DATA_ACTUATOR_CONTROL_ANGULAR;
   if(p.type == YARS_STRING_VELOCITY)   p.controlType = DATA_ACTUATOR_CONTROL_VELOCITY;
+  if(p.type == YARS_STRING_FORCE)      p.controlType = DATA_ACTUATOR_CONTROL_FORCE;
   if(p.mode == "active")               p.isActive    = true;
 }
 

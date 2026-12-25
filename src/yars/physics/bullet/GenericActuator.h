@@ -23,7 +23,7 @@ class GenericActuator : public Actuator
     void __prePhysicsRot(int axisIndex, int index, AxisParameter p);
     void __processAngular(int axisIndex, int index, AxisParameter p);
     void __processRotVelocity(int index, AxisParameter p);
-    void __processRotForce(int index, AxisParameter p);
+    void __processRotForce(int axisIndex, int index, AxisParameter p);
 
     void __prePhysicsTra(int axisIndex, int index, AxisParameter p);
     void __processPositional(int axisIndex, int index, AxisParameter p);

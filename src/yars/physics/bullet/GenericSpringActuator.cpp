@@ -374,14 +374,16 @@ void GenericSpringActuator::__processRotVelocity(int /* axisIndex */, int index,
   _genericConstraint->getRotationalLimitMotor(index)->m_maxMotorForce  = _data->force(index);
 }
 
-void GenericSpringActuator::__processRotForce(int /* axisIndex */, int index, AxisParameter p)
+void GenericSpringActuator::__processRotForce(int axisIndex, int index, AxisParameter p)
 {
+  // The command is the torque, -1..1 of the maximum. The joint gives way as soon as the load is larger. Its speed
+  // is limited and rises with the command, as in the hinge. A little friction keeps a joint at rest from swinging freely.
   double v        = _data->getInternalDesiredValue(index);
-  double force    = fabs(v) * _data->force(index);
-  double velocity = p.pid.update(v  * _data->velocity(index));
+  double force    = MAX(0.02, fabs(v)) * _data->force(index);
+  double velocity = p.pid.update(_data->velocity(index) * tanh(2.0 * v));
 
-  _genericConstraint->getRotationalLimitMotor(index)->m_targetVelocity = velocity;
-  _genericConstraint->getRotationalLimitMotor(index)->m_maxMotorForce  = force;
+  _genericConstraint->getRotationalLimitMotor(axisIndex)->m_targetVelocity = velocity;
+  _genericConstraint->getRotationalLimitMotor(axisIndex)->m_maxMotorForce  = force;
 }
 
 void GenericSpringActuator::__processPositional(int axisIndex, int index, AxisParameter p)
