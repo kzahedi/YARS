@@ -1,5 +1,6 @@
 #include "YarsLoggingControl.h"
 #include <yars/configuration/YarsConfiguration.h>
+#include <yars/configuration/data/DataTraceLine.h>
 
 YarsLoggingControl::YarsLoggingControl()
 {
@@ -39,6 +40,7 @@ void YarsLoggingControl::reset()
   {
     _model->reset();
     _model->step();
+    DataTraceLine::resets++; // after the first new position is there
   }
 }
 

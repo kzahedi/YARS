@@ -4,6 +4,8 @@
 #include "ShadowMapper.h"
 #include <yars/configuration/data/Data.h>
 #include <yars/util/Directories.h>
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 
 #if __APPLE__
@@ -27,15 +29,16 @@ namespace yars {
 // makes shadows drift as the user moves the camera — clearly visible as
 // shadows "sliding" across the floor when orbiting the scene.
 //
-// YarsFixedShadowCameraSetup ignores the eye camera entirely:
+// YarsFixedShadowCameraSetup takes only one thing from the eye camera, the
+// point on the ground that it looks at:
 //  - Light direction is HARDCODED to (-1, -1, -1) (Ogre world space).
 //  - Shadow camera is positioned at +50 units in the opposite light
-//    direction, looking toward world origin.
-//  - Orthographic frustum of 32×32 covers the caster-relevant area of
-//    all shipped scenes (±15 m) plus margin for dynamic objects.
+//    direction from that point, looking toward it.
+//  - Orthographic frustum of 32×32 covers the surroundings of that point.
+//  - It moves only by whole texels of the shadow map, so every shadow is
+//    drawn in the same way as before and does not slide or flicker.
 //
-// This produces stable, world-anchored shadows that don't move with the
-// camera and reliably align with caster geometry.
+// This produces stable, world-anchored shadows wherever the robot walks.
 class YarsFixedShadowCameraSetup : public Ogre::ShadowCameraSetup
 {
 public:
@@ -54,10 +57,6 @@ public:
     // source is at -lightDir from origin.
     const Ogre::Vector3 lightDir =
         Ogre::Vector3(-1.0f, -1.0f, -1.0f).normalisedCopy();
-
-    // Place the shadow camera at -lightDir * distance, looking toward origin.
-    const Ogre::Real cameraDistance = 50.0f;
-    const Ogre::Vector3 camPos = -lightDir * cameraDistance;
 
     // Build the view matrix by hand. Ogre uses a right-handed coordinate
     // system where the camera looks down its -Z axis.
@@ -78,6 +77,31 @@ public:
     Ogre::Vector3 localY = localZ.crossProduct(localX);
     localY.normalise();
 
+    const Ogre::Real halfWidth = 16.0f;
+    const Ogre::Real halfHeight = 16.0f;
+
+    // Where the eye camera looks at the ground (y = 0). If it looks to the
+    // horizon, a point in front of it.
+    const Ogre::Real farthest = 10.0f;
+    const Ogre::Vector3 eye = cam->getDerivedPosition();
+    const Ogre::Vector3 direction = cam->getDerivedDirection();
+    Ogre::Real distance = farthest;
+    if (direction.y < -0.001f && eye.y > 0.0f)
+      distance = std::min(farthest, -eye.y / direction.y);
+    Ogre::Vector3 focus = eye + direction * distance;
+    focus.y = 0.0f;
+
+    // Only whole texels across the light, see above.
+    const Ogre::Real texel = 2.0f * halfWidth / 4096.0f;
+    const Ogre::Real across = localX.dotProduct(focus);
+    const Ogre::Real up = localY.dotProduct(focus);
+    focus += localX * (std::round(across / texel) * texel - across)
+           + localY * (std::round(up / texel) * texel - up);
+
+    // Place the shadow camera at -lightDir * distance from there.
+    const Ogre::Real cameraDistance = 50.0f;
+    const Ogre::Vector3 camPos = focus - lightDir * cameraDistance;
+
     // View matrix: rows are camera basis vectors; translation = -R * camPos.
     // IDENTITY initialisation matters: Affine3's default constructor leaves
     // the matrix uninitialised, and Ogre multiplies it as a full Matrix4
@@ -90,15 +114,12 @@ public:
     view[1][3] = -localY.dotProduct(camPos);
     view[2][3] = -localZ.dotProduct(camPos);
 
-    // Orthographic projection. Half-extent 16 m covers the caster-relevant
-    // area: casters in all shipped scenes live well inside ±15 m of the
-    // origin (the 50×50 ground plane is a receiver only — receivers outside
+    // Orthographic projection. Half-extent 16 m covers what
+    // is near the point the camera looks at (receivers outside
     // the frustum sample the border colour and stay lit). At 4096² this is
     // ~0.78 cm/texel, smoothed by PCF in the receiver. The previous 30 m /
     // 2048² combination (~2.9 cm/texel) made thin casters (hexapod antennae,
     // ~1 cm) drop below one texel, producing dashed, stair-stepped shadows.
-    const Ogre::Real halfWidth = 16.0f;
-    const Ogre::Real halfHeight = 16.0f;
     const Ogre::Real n = 1.0f;
     const Ogre::Real f = 200.0f;
     // NOTE: shadowBias in YARSShadowReceiver.material is calibrated to this 1..200 range.
@@ -397,8 +418,16 @@ void OgreHandler::setupSceneManager()
     std::cerr << "Warning: Failed to create RTSS techniques for YARS materials: " << e.what() << std::endl;
   }
 
-  // Temporarily disable sky dome to test RTSS functionality
-  // _sceneManager->setSkyDome(true, Data::instance()->current()->screens()->sky(), 20, 10);
+  const std::string sky = Data::instance()->current()->screens()->sky();
+  if (!sky.empty())
+  {
+    try {
+      _sceneManager->setSkyDome(true, sky, 20, 10, 4000, true,
+                                Ogre::Quaternion::IDENTITY, 16, 16, -1, "YARS");
+    } catch (const std::exception& e) {
+      std::cerr << "No sky: " << e.what() << std::endl;
+    }
+  }
   // _sceneManager->setSkyBox(true, "YARS/SkyBox", 100000.0);
 
   _sceneManager->setAmbientLight(Ogre::ColourValue(0.3, 0.3, 0.3)); // Moderate ambient light for better shading
@@ -516,13 +545,13 @@ void OgreHandler::reset()
   _sceneGraph->reset();
 }
 
-void OgreHandler::step()
+void OgreHandler::step(std::function<bool()> aim)
 {
   try
   {
     _sceneGraph->update();
+    for (int i = 0; aim && !aim() && i < 2; i++) _sceneGraph->update();
     _root->renderOneFrame();
-
   }
   catch (const Ogre::Exception &e)
   {

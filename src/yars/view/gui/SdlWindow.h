@@ -29,6 +29,8 @@ public:
     void reset();
     void quit();
     void step();
+    /** Moves the camera to the followed object. False if that has jumped since the last call, as at a reset. */
+    bool follow();
     void handleEvent(SDL_Event &event);
     bool visible();
     void wait();
@@ -99,6 +101,7 @@ private:
     DataScreen *_data;
     DataCamera *_camData;
     int _followableIndex;
+    P3D _followed; // where it was at the last call of follow
     WindowConfiguration *_windowConfiguration;
     CameraMan *_cameraMan;
     bool _mousePressed;

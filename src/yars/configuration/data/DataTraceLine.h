@@ -8,6 +8,7 @@
 #include <yars/types/Colour.h>
 #include <yars/types/P3D.h>
 
+#include <atomic>
 #include <string>
 
 using namespace std;
@@ -42,6 +43,10 @@ class DataTraceLine : public DataTrace, public DataNode
     DataTraceLine* copy();
 
     P3D position();
+
+    // How often the simulation was reset. The display runs in another thread
+    // and starts its trace again whenever this has changed.
+    static std::atomic<int> resets;
 
   private:
     string _target;

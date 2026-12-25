@@ -38,6 +38,8 @@
 
 # define YARS_STRING_PLANES_DEFINITION             (char*)"planes_definition"
 
+std::atomic<int> DataTraceLine::resets{0};
+
 DataTraceLine::DataTraceLine(DataNode *parent)
   : DataNode(parent)
 {

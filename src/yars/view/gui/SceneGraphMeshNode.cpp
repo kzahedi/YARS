@@ -15,7 +15,20 @@ SceneGraphMeshNode::SceneGraphMeshNode(DataObject *data, Ogre::SceneNode* r, Ogr
 
     stringstream oss;
     oss << _data->name() << index;
-    Ogre::Entity *entity = sm->createEntity(oss.str(), (*m)->name());
+    // Tangents are needed for a relief on the surface, see MaterialManager.
+    Ogre::MeshPtr mesh = Ogre::MeshManager::getSingleton().load(
+        (*m)->name(), Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
+    try
+    {
+      unsigned short source;
+      if (!mesh->suggestTangentVectorBuildParams(source))
+        mesh->buildTangentVectors(source, false, false, true);
+    }
+    catch (const Ogre::Exception &)
+    {
+      // Without texture coordinates there are no tangents; it is drawn smooth.
+    }
+    Ogre::Entity *entity = sm->createEntity(oss.str(), mesh);
     _entities.push_back(entity);
 
     entity->getMesh()->buildEdgeList();

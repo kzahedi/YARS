@@ -132,6 +132,45 @@ void SdlWindow::wait()
   }
 }
 
+bool SdlWindow::follow()
+{
+  if (_closed || !_windowConfiguration->useFollow || _followableObject == NULL)
+    return true;
+
+  _cpos = _cameraNode->getPosition();
+  _cdir = _camera->getRealDirection();
+  _clookAt = _cpos;
+  for (int i = 0; i < 3; i++)
+    _clookAt[i] += _cdir[i];
+  OGRE_TO_YARS(_cpos, _ypos);
+  OGRE_TO_YARS(_clookAt, _ylookAt);
+  _camData->setPosition(_ypos);
+  _camData->setLookAt(_ylookAt);
+  OGRE_TO_YARS(_cameraVelocity, _camVelocity);
+
+  _cameraMan->update(_camVelocity);
+
+  YARS_TO_OGRE(_camData->position(), _cpos);
+  YARS_TO_OGRE(_camData->lookAt(), _clookAt);
+  _cameraNode->setPosition(_cpos[0], _cpos[1], _cpos[2]);
+  // Use the FPS-camera path here too. Plain Ogre::SceneNode::lookAt
+  // with the default world-up Y is undefined when the target sits
+  // directly below the camera — which is exactly the braitenberg.xml
+  // top-down case once follow mode picks up the robot. The result is
+  // an arbitrary roll (the upside-down view the user reported).
+  // __syncCameraEulerFromLookAt + __applyCameraOrientation clamps
+  // pitch a hair off the singularity so the orientation is always
+  // well-defined.
+  __syncCameraEulerFromLookAt(Ogre::Vector3(_cpos[0], _cpos[1], _cpos[2]),
+                              Ogre::Vector3(_clookAt[0], _clookAt[1], _clookAt[2]));
+  __applyCameraOrientation();
+
+  P3D now = _followableObject->pose().position;
+  P3D way = now - _followed;
+  _followed = now;
+  return !(way.length() > 0.5);
+}
+
 void SdlWindow::step()
 {
   if (_closed)
@@ -173,38 +212,9 @@ void SdlWindow::step()
     }
   }
 
-  if (_windowConfiguration->useFollow)
-  {
-    _cpos = _cameraNode->getPosition();
-    _cdir = _camera->getRealDirection();
-    _clookAt = _cpos;
-    for (int i = 0; i < 3; i++)
-      _clookAt[i] += _cdir[i];
-    OGRE_TO_YARS(_cpos, _ypos);
-    OGRE_TO_YARS(_clookAt, _ylookAt);
-    _camData->setPosition(_ypos);
-    _camData->setLookAt(_ylookAt);
-    OGRE_TO_YARS(_cameraVelocity, _camVelocity);
-
-    _cameraMan->update(_camVelocity);
-
-    YARS_TO_OGRE(_camData->position(), _cpos);
-    YARS_TO_OGRE(_camData->lookAt(), _clookAt);
-    _cameraNode->setPosition(_cpos[0], _cpos[1], _cpos[2]);
-    // Use the FPS-camera path here too. Plain Ogre::SceneNode::lookAt
-    // with the default world-up Y is undefined when the target sits
-    // directly below the camera — which is exactly the braitenberg.xml
-    // top-down case once follow mode picks up the robot. The result is
-    // an arbitrary roll (the upside-down view the user reported).
-    // __syncCameraEulerFromLookAt + __applyCameraOrientation clamps
-    // pitch a hair off the singularity so the orientation is always
-    // well-defined.
-    __syncCameraEulerFromLookAt(Ogre::Vector3(_cpos[0], _cpos[1], _cpos[2]),
-                                Ogre::Vector3(_clookAt[0], _clookAt[1], _clookAt[2]));
-    __applyCameraOrientation();
-  }
-  else if (_cameraVelocity.length() > 0.01 ||
-           _camAngularVelocity.length() > 0.0001)
+  // With a followed object, the camera was moved by follow() before the picture was drawn.
+  if (!_windowConfiguration->useFollow &&
+      (_cameraVelocity.length() > 0.01 || _camAngularVelocity.length() > 0.0001))
   {
     // cout << _cameraVelocity[0] << " "
     // << _cameraVelocity[1] << " "
@@ -409,9 +419,8 @@ void SdlWindow::__setupSDL()
     SDL_SetWindowInputFocus(_sdlWindow);
 #endif
 
-    // Force window to specific position and update
-    SDL_SetWindowPosition(_sdlWindow, 100, 100);
-    SDL_UpdateWindowSurface(_sdlWindow);
+    // No SDL_UpdateWindowSurface here: it puts a software surface over the
+    // window, which hides everything OpenGL draws (black window on macOS).
 
     // Mark window as visible immediately — SDL_WINDOWEVENT_SHOWN may never fire
     // (e.g. on macOS the event queue may not deliver it before rendering starts)

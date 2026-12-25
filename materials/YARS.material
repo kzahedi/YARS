@@ -362,7 +362,8 @@ material YARS/DryGround
       {
         texture ground.jpg
         scale 0.5 0.5
-        filtering trilinear
+        filtering anisotropic
+        max_anisotropy 8
         scroll 0.0 0.0
         scroll_anim 0.0 0.0
       }
@@ -469,10 +470,14 @@ material YARS/GroundGrassDirt
 
 material YARS/TraceLine
 {
+  receive_shadows off
   technique
   {
     pass
     {
+      // shines in its own colour, whatever the light
+      lighting off
+      cull_hardware none
       diffuse vertexcolour
       ambient vertexcolour
       specular 0.0 0.0 0.0 0.0

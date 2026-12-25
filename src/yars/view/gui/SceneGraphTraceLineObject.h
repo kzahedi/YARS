@@ -25,6 +25,7 @@ private:
   Ogre::BillboardSet *_billboard;
   Ogre::ParticleSystem *_particles;
   bool _reset;
+  int  _resets; // as of the last update
 
   // DynamicLines       *_pLines;
 };

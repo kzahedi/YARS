@@ -10,6 +10,7 @@
 #include <OGRE/RTShaderSystem/OgreRTShaderSystem.h>
 #include <OGRE/Plugins/STBICodec/OgreSTBICodec.h>
 
+#include <functional>
 #include <memory>
 
 namespace yars {
@@ -28,7 +29,11 @@ public:
   void setupSceneManager();
   void setupResources();
 
-  void step();
+  /**
+   * Draws the present state. "aim" is called when all bodies have their places and before the picture is drawn. If it
+   * gives false, the bodies are placed again, because they moved on too far in the meantime.
+   */
+  void step(std::function<bool()> aim = nullptr);
   void reset();
 
 private:

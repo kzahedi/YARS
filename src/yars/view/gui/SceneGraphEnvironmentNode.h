@@ -23,6 +23,7 @@ public:
 private:
   DataEnvironment *_data;
   Ogre::SceneNode *_meshNode;
+  Ogre::SceneNode *_groundNode = nullptr;
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _lightSources;
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _objects;
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _meshes;

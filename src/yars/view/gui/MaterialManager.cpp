@@ -171,12 +171,26 @@ void MaterialManager::createRTSSForLegacyMaterials() {
                 Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME)
                 return; // already has RTSS technique
         }
+        // A texture unit with the name "normal_map" is a relief, not a colour.
+        // It lets the light show an uneven surface. The mesh needs tangents
+        // for it, see SceneGraphMeshNode.
+        Ogre::Pass *first = material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
+                              ? material->getTechnique(0)->getPass(0) : nullptr;
+        Ogre::TextureUnitState *relief = first ? first->getTextureUnitState("normal_map") : nullptr;
+        if (relief) Ogre::RTShader::ShaderGenerator::_markNonFFP(relief);
         bool ok = _shaderGenerator->createShaderBasedTechnique(
             *material,
             Ogre::MaterialManager::DEFAULT_SCHEME_NAME,
             Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME,
             true);
         if (!ok) return;
+        if (relief) {
+            Ogre::RTShader::SubRenderState *normals = _shaderGenerator->createSubRenderState("NormalMap");
+            normals->setParameter("texture_index", std::to_string(first->getTextureUnitStateIndex(relief)));
+            normals->setParameter("normalmap_space", "tangent_space");
+            _shaderGenerator->getRenderState(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME, *material, 0)
+                ->addTemplateSubRenderState(normals);
+        }
         _shaderGenerator->validateMaterial(
             Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME,
             material->getName(), material->getGroup());

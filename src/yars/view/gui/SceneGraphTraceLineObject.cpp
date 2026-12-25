@@ -14,6 +14,7 @@ SceneGraphTraceLineObject::SceneGraphTraceLineObject(
   _particles  = NULL;
   _trail      = NULL;
   _reset      = false;
+  _resets     = DataTraceLine::resets;
   update();
 
   stringstream oss;
@@ -77,6 +78,13 @@ SceneGraphTraceLineObject::~SceneGraphTraceLineObject()
 
 void SceneGraphTraceLineObject::update()
 {
+  // Before the position is read, so that it is one from after the reset.
+  int resets = DataTraceLine::resets;
+  if(resets != _resets)
+  {
+    _resets = resets;
+    _reset  = true;
+  }
   if(_trace->size() > 0)
   {
     P3D p = _trace->position();
@@ -86,23 +94,17 @@ void SceneGraphTraceLineObject::update()
   if(_reset == true)
   {
     _reset = false;
-    _trail->removeNode(_node);
-    _sceneManager->getRootSceneNode()->detachObject(_trail);
-
-    if(_trace->useLine())
+    if(_trail != NULL)
     {
-      for(int i = 0; i < _trail->getNumberOfChains(); i++)
-      {
-        _trail->clearChain(i);
-      }
+      // Adding the node again starts the line at its present position.
+      _trail->removeNode(_node);
+      _trail->clearAllChains();
+      _trail->addNode(_node);
     }
-    if(_trace->useParticles())
+    if(_particles != NULL)
     {
       _particles->clear();
     }
-
-    _trail->addNode(_node);
-    _sceneManager->getRootSceneNode()->attachObject(_trail);
   }
 }
 

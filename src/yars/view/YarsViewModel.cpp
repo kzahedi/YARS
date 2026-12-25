@@ -98,7 +98,11 @@ void YarsViewModel::visualiseScene()
   if (_ogreHandler == NULL)
     return; // Skip visualization if GUI failed to initialize
 
-  _ogreHandler->step();
+  _ogreHandler->step([this]() {
+    bool same = true;
+    for (auto &i : _windowManager) if (i) same = i->follow() && same;
+    return same;
+  });
 
   for (auto &i : _windowManager) if (i) i->step();
 
@@ -142,7 +146,7 @@ void YarsViewModel::createNewWindow()
   }
 #endif // USE_CAPTURE_VIDEO
   wm->wait();
-  _ogreHandler->step();
+  _ogreHandler->step([&wm]() { return wm->follow(); });
   wm->step();
   _newWindows.push_back(std::move(wm));
   _timeStamp = Timer::getTime();

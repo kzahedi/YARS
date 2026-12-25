@@ -6,6 +6,13 @@
 #include <yars/util/macros.h>
 #include <yars/configuration/YarsConfiguration.h>
 
+#include <cmath>
+
+// Length of one tile of the ground texture in m, before the scale of the material.
+static const float GROUND_TILE  = 12.5f;
+// Even, so that the origin is always at the corner of a tile.
+static const int   GROUND_TILES = 320;
+
 SceneGraphEnvironmentNode::SceneGraphEnvironmentNode(
     DataEnvironment *data, Ogre::SceneNode *root, Ogre::SceneManager *sm)
     : SceneGraphObjectNode(root, sm)
@@ -18,17 +25,17 @@ SceneGraphEnvironmentNode::SceneGraphEnvironmentNode(
   if (_data->groundGiven())
   {
     Ogre::Plane plane(Ogre::Vector3::UNIT_Z, 0);
-    // 50×50 ground mesh (was 500×500). The smaller size balances visible
-    // horizon coverage against texture tiling; the fixed shadow frustum in
-    // OgreHandler's YarsFixedShadowCameraSetup is sized to cover it. 50m is
-    // large enough to hide the horizon in typical YARS camera angles. Texture
-    // tile count scales down proportionally (40→4) to keep visual density
-    // similar.
+    // Reaches to the horizon and follows the camera in steps of whole tiles (see
+    // update), so the ground never ends and its texture seems to stand still.
+    // The size does not matter for the speed, only the few segments do.
     Ogre::MeshManager::getSingleton().createPlane("ground",
                                                   Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, plane,
-                                                  50, 50, 25, 25, true, 1, 4, 4, Ogre::Vector3::UNIT_Y);
+                                                  GROUND_TILES * GROUND_TILE, GROUND_TILES * GROUND_TILE,
+                                                  20, 20, true, 1, GROUND_TILES, GROUND_TILES,
+                                                  Ogre::Vector3::UNIT_Y);
     _entity = _sceneManager->createEntity("GroundEntity", "ground");
-    _node->attachObject(_entity);
+    _groundNode = _node->createChildSceneNode();
+    _groundNode->attachObject(_entity);
     _entity->setCastShadows(false);
 
     // Use MaterialManager to resolve material names properly
@@ -113,7 +120,9 @@ void SceneGraphEnvironmentNode::update()
   for (auto &o : _objects) if (o) o->update();
   P3D p;
   __YARS_GET_CAMERA_POSITION(&p);
-  // _node->setPosition(Ogre::Vector3(p.x, p.y, 0.0));
+  if (_groundNode != nullptr)
+    _groundNode->setPosition(Ogre::Vector3(std::round(p.x / GROUND_TILE) * GROUND_TILE,
+                                           std::round(p.y / GROUND_TILE) * GROUND_TILE, 0.0));
   // cout << p << endl;
   _dx = p.x - _x;
   _dy = p.y - _y;
