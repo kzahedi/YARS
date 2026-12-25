@@ -34,6 +34,7 @@ class HingeActuator : public Actuator
     double              _angle;
     double              _lastAngle;
     double              _angleDiff;
+    double              _angularVelocity = 0.0; // in the direction of the motor
     double              _friction;
     bool                _isActive;
     bool                _isVisualised;

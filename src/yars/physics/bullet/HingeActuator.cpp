@@ -119,6 +119,7 @@ void HingeActuator::postPhysicsUpdate()
   if (_angleDiff < -M_PI)
     _angleDiff += 2.0 * M_PI;
 
+  _angularVelocity = _angleDiff * (double)__YARS_GET_SIMULATOR_FREQUENCY;
   _data->setCurrentAngularVelocity(_angleDiff * (double)__YARS_GET_SIMULATOR_FREQUENCY);
 
   // cout << _angleDiff << " ";
@@ -238,6 +239,13 @@ void HingeActuator::__processForceHinge()
     velocity = 0.0f;
   if (fabs(force) < 0.1 * _data->force())
     force = 0.1 * _data->force();
+  // Like a muscle, see GenericActuator::__processRotForce.
+  if (_hasFriction)
+  {
+    const double v = _data->getInternalDesiredValue(0) / _data->force();
+    velocity       = v * _data->velocity() / _friction;
+    force          = MIN(1.0, MAX(0.02, fabs(v - _friction * _angularVelocity / _data->velocity()))) * _data->force();
+  }
   // cout << _data->name() << ": force: " << force << " velocity: " << velocity << endl;
 
   _hingeConstraint->setMaxAngMotorForce(force);

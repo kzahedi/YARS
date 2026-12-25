@@ -382,6 +382,14 @@ void GenericSpringActuator::__processRotForce(int axisIndex, int index, AxisPara
   double force    = MAX(0.02, fabs(v)) * _data->force(index);
   double velocity = p.pid.update(_data->velocity(index) * tanh(2.0 * v));
 
+  // Like a muscle: with friction, the faster the joint is moved against its command, the harder it holds, and the
+  // faster it follows its command, the weaker it pulls. 1: without a load, the full command reaches the full speed.
+  if(p.friction > 0.0)
+  {
+    velocity = v * _data->velocity(index) / p.friction;
+    force    = MIN(1.0, MAX(0.02, fabs(v - p.friction * _data->getAngularVelocity(axisIndex) / _data->velocity(index)))) * _data->force(index);
+  }
+
   _genericConstraint->getRotationalLimitMotor(axisIndex)->m_targetVelocity = velocity;
   _genericConstraint->getRotationalLimitMotor(axisIndex)->m_maxMotorForce  = force;
 }
