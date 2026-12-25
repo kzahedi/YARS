@@ -67,7 +67,17 @@ CollisionCallback::CollisionCallback()
 
 void CollisionCallback::addObject(Object *object)
 {
-  _map.insert(std::pair<btCollisionObject*, Object*>(object->rigidBody(), object));
+  // Not insert: after a reset a new body can have the address of a deleted one.
+  _map[object->rigidBody()] = object;
+}
+
+void CollisionCallback::removeObject(Object *object)
+{
+  for(auto it = _map.begin(); it != _map.end();)
+  {
+    if(it->second == object) it = _map.erase(it);
+    else ++it;
+  }
 }
 
 

@@ -15,6 +15,7 @@ class CollisionCallback
     // ~CollisionCallback();
 
     void addObject(Object* object);
+    void removeObject(Object* object);
     void check(const btCollisionObject* object);
 
   private:

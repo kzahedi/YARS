@@ -10,6 +10,7 @@ BinaryContactSensor::BinaryContactSensor(DataGenericBinaryContactSensor *data, R
 
 BinaryContactSensor::~BinaryContactSensor()
 {
+  CollisionCallback::instance()->removeObject(_targetObject);
 }
 
 void BinaryContactSensor::prePhysicsUpdate()
