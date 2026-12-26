@@ -25,14 +25,15 @@ add_executable(
   integration/test_simulation.cpp
 )
 
-# Link Google Test and minimal YARS libraries
+# Link Google Test and minimal YARS libraries. On Linux a library must come
+# before the ones that it needs.
 target_link_libraries(
   yars_tests
   gtest
   gtest_main
-  YarsDataTypes
-  YarsUtil
   YarsConfiguration
+  YarsUtil
+  YarsDataTypes
 )
 
 # Include YARS headers
