@@ -156,88 +156,105 @@ void MaterialManager::createDefaultMaterials() {
     createRTSSForLegacyMaterials();
 }
 
+// Creates the RTSS technique of a material that lacks one, and copies
+// blend/depth settings from the base technique so that alpha-blended
+// materials (e.g. font overlays) stay transparent.
+void MaterialManager::_createRTSSTechnique(Ogre::MaterialPtr material) {
+    if (!material || !_shaderGenerator) return;
+    for (unsigned short i = 0; i < material->getNumTechniques(); ++i) {
+        if (material->getTechnique(i)->getSchemeName() ==
+            Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME)
+            return; // already has RTSS technique
+    }
+    // A texture unit with the name "normal_map" is a relief, not a colour.
+    // It lets the light show an uneven surface. The mesh needs tangents
+    // for it, see SceneGraphMeshNode.
+    Ogre::Pass *first = material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
+                          ? material->getTechnique(0)->getPass(0) : nullptr;
+    Ogre::TextureUnitState *relief = first ? first->getTextureUnitState("normal_map") : nullptr;
+    if (relief) {
+        Ogre::RTShader::ShaderGenerator::_markNonFFP(relief);
+        // Otherwise it has no technique yet that could be a source, and would
+        // later get its shaders on demand, without the relief.
+        material->compile();
+    }
+    bool ok = _shaderGenerator->createShaderBasedTechnique(
+        *material,
+        Ogre::MaterialManager::DEFAULT_SCHEME_NAME,
+        Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME,
+        true);
+    if (!ok) return;
+    if (relief) {
+        Ogre::RTShader::SubRenderState *normals = _shaderGenerator->createSubRenderState("NormalMap");
+        normals->setParameter("texture_index", std::to_string(first->getTextureUnitStateIndex(relief)));
+        normals->setParameter("normalmap_space", "tangent_space");
+        _shaderGenerator->getRenderState(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME, *material, 0)
+            ->addTemplateSubRenderState(normals);
+    }
+    _shaderGenerator->validateMaterial(
+        Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME,
+        material->getName(), material->getGroup());
+
+    // Copy blend/depth settings from base technique (index 0) to RTSS
+    // technique. Base tech scheme is "" not "Default", use index 0.
+    Ogre::Technique *baseTech = material->getTechnique(0);
+    Ogre::Technique *rtssTech = material->getTechnique(
+        Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
+    if (baseTech && rtssTech && baseTech != rtssTech) {
+        for (unsigned short p = 0;
+             p < rtssTech->getNumPasses() && p < baseTech->getNumPasses(); ++p) {
+            Ogre::Pass *rp = rtssTech->getPass(p);
+            Ogre::Pass *bp = baseTech->getPass(p);
+            if (bp->getSourceBlendFactor() != Ogre::SBF_ONE ||
+                bp->getDestBlendFactor()   != Ogre::SBF_ZERO) {
+                rp->setSceneBlending(bp->getSourceBlendFactor(),
+                                     bp->getDestBlendFactor());
+            }
+            rp->setDepthCheckEnabled(bp->getDepthCheckEnabled());
+            rp->setDepthWriteEnabled(bp->getDepthWriteEnabled());
+        }
+    }
+
+    // Set the YARS-owned GLSL shadow caster on every RTSS-generated
+    // technique. Without this, the caster pass falls back to the
+    // fixed-function Ogre/TextureShadowCaster which fails to link
+    // on GL3+ core ("technique has no Vertex Shader"). Skip the
+    // caster material itself.
+    if (rtssTech && material->getName() != "YARS/TextureShadowCaster") {
+        if (rtssTech->getShadowCasterMaterial().get() == nullptr) {
+            rtssTech->setShadowCasterMaterial("YARS/TextureShadowCaster");
+        }
+    }
+}
+
 void MaterialManager::createRTSSForLegacyMaterials() {
     if (!_shaderGenerator) {
         return;
     }
 
-    // Create RTSS techniques for ALL loaded materials that lack one,
-    // and copy blend/depth settings from the base technique so that
-    // alpha-blended materials (e.g. font overlays) stay transparent.
-    auto _createRTSS = [&](Ogre::MaterialPtr material) {
-        if (!material) return;
-        for (unsigned short i = 0; i < material->getNumTechniques(); ++i) {
-            if (material->getTechnique(i)->getSchemeName() ==
-                Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME)
-                return; // already has RTSS technique
-        }
-        // A texture unit with the name "normal_map" is a relief, not a colour.
-        // It lets the light show an uneven surface. The mesh needs tangents
-        // for it, see SceneGraphMeshNode.
-        Ogre::Pass *first = material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
-                              ? material->getTechnique(0)->getPass(0) : nullptr;
-        Ogre::TextureUnitState *relief = first ? first->getTextureUnitState("normal_map") : nullptr;
-        if (relief) Ogre::RTShader::ShaderGenerator::_markNonFFP(relief);
-        bool ok = _shaderGenerator->createShaderBasedTechnique(
-            *material,
-            Ogre::MaterialManager::DEFAULT_SCHEME_NAME,
-            Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME,
-            true);
-        if (!ok) return;
-        if (relief) {
-            Ogre::RTShader::SubRenderState *normals = _shaderGenerator->createSubRenderState("NormalMap");
-            normals->setParameter("texture_index", std::to_string(first->getTextureUnitStateIndex(relief)));
-            normals->setParameter("normalmap_space", "tangent_space");
-            _shaderGenerator->getRenderState(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME, *material, 0)
-                ->addTemplateSubRenderState(normals);
-        }
-        _shaderGenerator->validateMaterial(
-            Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME,
-            material->getName(), material->getGroup());
-
-        // Copy blend/depth settings from base technique (index 0) to RTSS
-        // technique. Base tech scheme is "" not "Default", use index 0.
-        Ogre::Technique *baseTech = material->getTechnique(0);
-        Ogre::Technique *rtssTech = material->getTechnique(
-            Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
-        if (baseTech && rtssTech && baseTech != rtssTech) {
-            for (unsigned short p = 0;
-                 p < rtssTech->getNumPasses() && p < baseTech->getNumPasses(); ++p) {
-                Ogre::Pass *rp = rtssTech->getPass(p);
-                Ogre::Pass *bp = baseTech->getPass(p);
-                if (bp->getSourceBlendFactor() != Ogre::SBF_ONE ||
-                    bp->getDestBlendFactor()   != Ogre::SBF_ZERO) {
-                    rp->setSceneBlending(bp->getSourceBlendFactor(),
-                                         bp->getDestBlendFactor());
-                }
-                rp->setDepthCheckEnabled(bp->getDepthCheckEnabled());
-                rp->setDepthWriteEnabled(bp->getDepthWriteEnabled());
-            }
-        }
-
-        // Set the YARS-owned GLSL shadow caster on every RTSS-generated
-        // technique. Without this, the caster pass falls back to the
-        // fixed-function Ogre/TextureShadowCaster which fails to link
-        // on GL3+ core ("technique has no Vertex Shader"). Skip the
-        // caster material itself.
-        if (rtssTech && material->getName() != "YARS/TextureShadowCaster") {
-            if (rtssTech->getShadowCasterMaterial().get() == nullptr) {
-                rtssTech->setShadowCasterMaterial("YARS/TextureShadowCaster");
-            }
-        }
-    };
-
     // Cover built-in Ogre materials
     for (const std::string& name : {"BaseWhite", "BaseWhiteNoLighting"})
-        _createRTSS(_ogreMaterialManager->getByName(name));
+        _createRTSSTechnique(_ogreMaterialManager->getByName(name));
 
     // Cover every material in every loaded resource group
     Ogre::ResourceManager::ResourceMapIterator it = _ogreMaterialManager->getResourceIterator();
     while (it.hasMoreElements()) {
         Ogre::ResourcePtr res = it.getNext();
         Ogre::MaterialPtr mat = std::static_pointer_cast<Ogre::Material>(res);
-        _createRTSS(mat);
+        _createRTSSTechnique(mat);
     }
+}
+
+Ogre::MaterialPtr MaterialManager::copyMaterial(const std::string& name, const std::string& copyName) {
+    Ogre::MaterialPtr copy = _ogreMaterialManager->getByName(resolveMaterialName(name))->clone(copyName);
+
+    // The copied RTSS technique is not known to the shader generator. It gets its own.
+    for (unsigned short i = copy->getNumTechniques(); i-- > 0;) {
+        if (copy->getTechnique(i)->getSchemeName() == Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME)
+            copy->removeTechnique(i);
+    }
+    _createRTSSTechnique(copy);
+    return copy;
 }
 
 bool MaterialManager::createRTSSMaterial(const std::string& name, const MaterialParams& params) {

@@ -2,7 +2,6 @@
 # the legacy macOS framework include lines are obsolete.
 
 set(GUI_SOURCES SdlWindow.cpp
-                NativeOgreWindow.cpp
                 SceneGraph.cpp
                 SceneGraphRobotNode.cpp
                 SceneGraphMuscleNode.cpp
@@ -12,6 +11,7 @@ set(GUI_SOURCES SdlWindow.cpp
                 SceneGraphSphereNode.cpp
                 SceneGraphLightSourceNode.cpp
                 SceneGraphObjectNode.cpp
+                SceneGraphShapes.cpp
                 SceneGraphBoxNode.cpp
                 SceneGraphEnvironmentNode.cpp
                 SceneGraphTraceLineObject.cpp
@@ -25,9 +25,9 @@ set(GUI_SOURCES SdlWindow.cpp
                 ShadowMapper.cpp
                 MaterialManager.cpp
                 ShaderManager.cpp
+                LightCurve.cpp
                 KeyHandler.cpp
                 FollowCamera.cpp
-                GuiMutex.cpp
                 CameraFactory.cpp
                 OffsetCam.cpp
                 CameraMan.cpp

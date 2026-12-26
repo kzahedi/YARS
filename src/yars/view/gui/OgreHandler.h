@@ -10,6 +10,7 @@
 #include <OGRE/RTShaderSystem/OgreRTShaderSystem.h>
 #include <OGRE/Plugins/STBICodec/OgreSTBICodec.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 
@@ -36,8 +37,15 @@ public:
   void step(std::function<bool()> aim = nullptr);
   void reset();
 
+  /**
+   * In a recording, the clouds and the traces move with the simulated time, otherwise with the clock. It is on from the
+   * start if the command line asks for a video or for pictures.
+   */
+  void setRecording(bool recording);
+
 private:
   OgreHandler();
+  void __draw();
   void __setupShadows();
 
   static OgreHandler *_me;
@@ -49,6 +57,9 @@ private:
   Ogre::RTShader::ShaderGenerator *_shaderGenerator;
   Ogre::MaterialManager::Listener *_materialListener{nullptr};
   std::unique_ptr<ShadowMapper> _shadowMapper;
+  std::atomic<bool> _recording;
+  unsigned long _drawnStep{0};
+  bool _clockStopped{false};
   // TextOverlay        *_textOverlay;
 };
 

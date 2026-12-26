@@ -12,9 +12,6 @@ class SceneGraphSphereNode : public SceneGraphObjectNode
     void reset() { update(); };
 
   private:
-    void __topCap();
-    void __bottomCap();
-
     DataSphere *_data;
     Ogre::ManualObject *_manual;
 };

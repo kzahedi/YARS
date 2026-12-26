@@ -4,8 +4,6 @@
 #include <yars/view/gui/SceneGraphObjectNode.h>
 #include <yars/configuration/data/DataCapsule.h>
 
-#include <vector>
-
 class SceneGraphCapsuleNode : public SceneGraphObjectNode
 {
   public:
@@ -14,10 +12,6 @@ class SceneGraphCapsuleNode : public SceneGraphObjectNode
     void reset() { update(); };
 
   private:
-    void __topCap();
-    void __bottomCap();
-    void __body();
-
     DataCapsule *_data;
     Ogre::ManualObject *_manual;
     RHDimension         _dimension;

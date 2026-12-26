@@ -1,4 +1,5 @@
 #include "ShaderManager.h"
+#include "LightCurve.h"
 #include <iostream>
 #include <filesystem>
 
@@ -114,30 +115,31 @@ void ShaderManager::_configureLightingSystem() {
     if (!_shaderGenerator || !_sceneManager) return;
 
     // Set ambient light for the scene
-    _sceneManager->setAmbientLight(Ogre::ColourValue(0.3f, 0.3f, 0.3f));
+    _sceneManager->setAmbientLight(Ogre::ColourValue(0.3f, 0.3f, 0.3f) / LightCurve::FULL);
 }
 
 void ShaderManager::_createDefaultLights(Ogre::SceneManager* sceneManager) {
     if (!sceneManager) return;
     
     try {
-        // Create main directional light (sun-like)
-        Ogre::Light* directionalLight = sceneManager->createLight("MainDirectional");
-        directionalLight->setType(Ogre::Light::LT_DIRECTIONAL);
-        Ogre::SceneNode* lightNode1 = sceneManager->getRootSceneNode()->createChildSceneNode("MainDirectionalNode");
-        lightNode1->setDirection(Ogre::Vector3(-1, -1, -1));
-        lightNode1->attachObject(directionalLight);
-        directionalLight->setDiffuseColour(Ogre::ColourValue(0.8f, 0.8f, 0.7f));
-        directionalLight->setSpecularColour(Ogre::ColourValue(1.0f, 1.0f, 0.9f));
-        directionalLight->setCastShadows(true);
+        // The only sun. It gives the shadows, too (see YarsFixedShadowCameraSetup
+        // for its direction). All lights are parts of LightCurve::FULL.
+        Ogre::Light* sun = sceneManager->createLight("sun");
+        sun->setType(Ogre::Light::LT_DIRECTIONAL);
+        Ogre::SceneNode* sunNode = sceneManager->getRootSceneNode()->createChildSceneNode("sunNode");
+        sunNode->setDirection(Ogre::Vector3(-1, -1, -1));
+        sunNode->attachObject(sun);
+        sun->setDiffuseColour(Ogre::ColourValue(2.0f, 2.0f, 1.7f) / LightCurve::FULL);
+        sun->setSpecularColour(Ogre::ColourValue(1.0f, 1.0f, 0.9f));
+        sun->setCastShadows(true);
         
         // Create fill light (softer, from opposite direction)
         Ogre::Light* fillLight = sceneManager->createLight("FillLight");
         fillLight->setType(Ogre::Light::LT_DIRECTIONAL);
-        Ogre::SceneNode* lightNode2 = sceneManager->getRootSceneNode()->createChildSceneNode("FillLightNode");
-        lightNode2->setDirection(Ogre::Vector3(0.5f, 1, 0.5f));
-        lightNode2->attachObject(fillLight);
-        fillLight->setDiffuseColour(Ogre::ColourValue(0.4f, 0.4f, 0.5f));
+        Ogre::SceneNode* fillNode = sceneManager->getRootSceneNode()->createChildSceneNode("FillLightNode");
+        fillNode->setDirection(Ogre::Vector3(0.5f, 1, 0.5f));
+        fillNode->attachObject(fillLight);
+        fillLight->setDiffuseColour(Ogre::ColourValue(0.4f, 0.4f, 0.5f) / LightCurve::FULL);
         fillLight->setSpecularColour(Ogre::ColourValue(0.2f, 0.2f, 0.3f));
         fillLight->setCastShadows(false);
 

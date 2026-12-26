@@ -4,8 +4,6 @@
 #include <yars/view/gui/SceneGraphObjectNode.h>
 #include <yars/configuration/data/DataCylinder.h>
 
-#include <vector>
-
 class SceneGraphCylinderNode : public SceneGraphObjectNode
 {
   public:
@@ -14,10 +12,6 @@ class SceneGraphCylinderNode : public SceneGraphObjectNode
     void reset() { update(); };
 
   private:
-    void __bottomCap();
-    void __topCap();
-    void __body();
-
     DataCylinder *_data;
     Ogre::ManualObject *_manual;
     RHDimension _dimension;

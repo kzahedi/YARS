@@ -12,9 +12,6 @@ class SceneGraphLightSourceNode : public SceneGraphObjectNode
     void reset() { };
 
   private:
-    void __topCap();
-    void __bottomCap();
-
     DataPointLightSource *_data;
     Ogre::ManualObject *_manual;
 };

@@ -1,4 +1,6 @@
 #include "SceneGraphMuscleNode.h"
+#include "MaterialManager.h"
+#include "SceneGraphShapes.h"
 
 #include <yars/defines/defaults.h>
 #include <yars/configuration/data/DataCylinder.h>
@@ -9,38 +11,22 @@
 #include <OGRE/Ogre.h>
 #include <OgreEdgeListBuilder.h>
 
-#define SET_INDICES                                     \
-  for (unsigned int i = 0; i < indices.size() - 2; i++) \
-  {                                                     \
-    if (i % 2 == 0)                                     \
-    {                                                   \
-      _manual->index(indices[i + 0]);                   \
-      _manual->index(indices[i + 1]);                   \
-      _manual->index(indices[i + 2]);                   \
-    }                                                   \
-    else                                                \
-    {                                                   \
-      _manual->index(indices[(i - 1) + 1]);             \
-      _manual->index(indices[(i - 1) + 3]);             \
-      _manual->index(indices[(i - 1) + 2]);             \
-    }                                                   \
-  }
+#include <algorithm>
 
 SceneGraphMuscleNode::SceneGraphMuscleNode(DataMuscleActuator *data, Ogre::SceneNode *r, Ogre::SceneManager *sm)
     : SceneGraphObjectNode(r, sm)
 {
   _data = data;
-  // _dimension = _data->dimension();
-
-  _radiusSrc = __getRadius(0);
-  _radiusDst = __getRadius(1);
 
   _node = _root->createChildSceneNode();
   _manual = _sceneManager->createManualObject(_data->name());
 
-  __body();
+  // One unit long. The node stretches it to the length of the muscle.
+  SceneGraphShapes::tube(_manual, -0.5, __getRadius(0), 0.5, __getRadius(1), DEFAULT_CAPPED_CYLINDER_QUALITY);
 
-  _manual->setMaterialName(0, _data->texture(0), Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
+  // The colour shows the activity of this muscle, so it cannot share its material with others.
+  _material = yars::MaterialManager::instance()->copyMaterial(_data->texture(0), _data->name() + " colour");
+  _manual->setMaterial(0, _material);
 
   if (Ogre::EdgeData *edgeData = _manual->getEdgeList())
   {
@@ -55,32 +41,15 @@ SceneGraphMuscleNode::SceneGraphMuscleNode(DataMuscleActuator *data, Ogre::Scene
 
 void SceneGraphMuscleNode::update()
 {
-
-  _manual->clear();
-
-  __body();
-
-  _manual->setMaterialName(0, _data->texture(0), Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
-  Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(_data->texture(0));
-  // material->getTechnique(0)->getPass(0)->setDiffuse(_data->internalValue(0));
   double v = _data->getExternalDesiredValue(0);
   if (v > 0.5)
   {
     v = v - 0.5;
-    material->setDiffuse(1.0, 1.0 - 2.0 * v, 1.0 - 2.0 * v, 1.0);
+    _material->setDiffuse(1.0, 1.0 - 2.0 * v, 1.0 - 2.0 * v, 1.0);
   }
   else
   {
-    material->setDiffuse(2.0 * v, 2.0 * v, 1.0, 1.0);
-  }
-  // material->setAmbient(v, 1.0-v, 1.0-v, 1.0);
-  material->load();
-  material->compile();
-
-  if (Ogre::EdgeData *edgeData = _manual->getEdgeList())
-  {
-    for (auto &edgeGroup : edgeData->edgeGroups)
-      const_cast<Ogre::VertexData *>(edgeGroup.vertexData)->prepareForShadowVolume();
+    _material->setDiffuse(2.0 * v, 2.0 * v, 1.0, 1.0);
   }
 
   P3D p = _data->getMusclePosition();
@@ -89,48 +58,8 @@ void SceneGraphMuscleNode::update()
   q *= r;
   _node->setPosition(Ogre::Vector3(p.x, p.y, p.z));
   _node->setOrientation(Ogre::Quaternion(q.w, q.x, q.y, q.z));
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Body
-////////////////////////////////////////////////////////////////////////////////
-
-void SceneGraphMuscleNode::__body()
-{
-  double x, y;
-  double delta = 2.0 * M_PI / (double)DEFAULT_CAPPED_CYLINDER_QUALITY;
-  double z = _data->getMuscleLength() / 2.0;
-
-  double du = 1.0 / (double)DEFAULT_CAPPED_CYLINDER_QUALITY;
-  double u = 0.0;
-
-  _manual->setDynamic(true);
-  _manual->begin("body", Ogre::RenderOperation::OT_TRIANGLE_STRIP);
-  std::vector<int> indices;
-  int index = 0;
-  for (int i = 0; i < DEFAULT_CAPPED_CYLINDER_QUALITY + 1; i++)
-  {
-    x = sin(delta * i);
-    y = cos(delta * i);
-
-    _manual->position(x * _radiusSrc, y * _radiusSrc, -z);
-    _manual->normal(x, y, 0);
-    _manual->textureCoord(u, 1);
-    indices.push_back(index++);
-
-    _manual->position(x * _radiusDst, y * _radiusDst, z);
-    _manual->normal(x, y, 0);
-    _manual->textureCoord(u, 0);
-    indices.push_back(index++);
-
-    u += du;
-  }
-
-  SET_INDICES;
-
-  _manual->setVisible(true);
-  _manual->setCastShadows(true);
-  _manual->end();
+  // Before the first step there is no length yet, and nothing can be stretched to zero.
+  _node->setScale(1.0, 1.0, std::max(_data->getMuscleLength(), 0.0001));
 }
 
 double SceneGraphMuscleNode::__getRadius(int mode)
