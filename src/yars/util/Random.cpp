@@ -35,7 +35,8 @@ double Random::unit()
 void Random::initialise(int seed)
 {
   cout << "using Random::initialise(" << seed << ")" << endl;
-  srand(seed);
+  srand(seed);   // white noise
+  srand48(seed); // unit() and rand()
 }
 
 int Random::rand(int min, int max)

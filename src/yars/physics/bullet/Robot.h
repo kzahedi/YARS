@@ -29,7 +29,6 @@ class Robot
 
     bool isReset();
     bool isQuit();
-    int  seed();
 
     std::vector<std::unique_ptr<Object>>::iterator   o_begin();
     std::vector<std::unique_ptr<Object>>::iterator   o_end();
@@ -64,7 +63,6 @@ class Robot
     create_c*              _create_controller;
     std::vector<string>    _dummyContainer;
     int                    _controllerFrequency;
-    int                    _seed;
 };
 
 #endif // __ROBOT_H__
