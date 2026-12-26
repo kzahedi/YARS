@@ -67,7 +67,7 @@ DataScreen::DataScreen(DataNode *parent)
   _camera = new DataCamera(this);
 
   _fontTimeName = "Time";
-  _fontTimeSize = 18;
+  _fontTimeSize = 24;
   _fontTimeColour = Colour(46.0f / 255.0f, 72.0f / 255.0f, 92.0f / 255.0f, 0.8f);
   _fontTimeWidth = 200;
   _fontTimeHeight = 100;

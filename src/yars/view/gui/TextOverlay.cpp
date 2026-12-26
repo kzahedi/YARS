@@ -8,6 +8,7 @@
 #include <OGRE/Overlay/OgreFontManager.h>
 #include <OGRE/Overlay/OgreTextAreaOverlayElement.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -185,6 +186,17 @@ static Ogre::FontPtr __copyFont(const Ogre::FontPtr &font, const std::string &na
   return copy;
 }
 
+// In pixels, as the letters lie in the texture of the font.
+static float __lineHeight(const Ogre::FontPtr &font)
+{
+  Ogre::MaterialPtr material = font->getMaterial();
+  if (!material)
+    return 0;
+  Ogre::TexturePtr texture = material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->_getTexturePtr();
+  const Ogre::Font::UVRect &uv = font->getGlyphTexCoords('0');
+  return (uv.bottom - uv.top) * texture->getHeight();
+}
+
 std::string TextOverlay::fontOfHeight(const std::string& fontname, int charheight)
 {
   Ogre::FontManager &fonts = Ogre::FontManager::getSingleton();
@@ -196,18 +208,33 @@ std::string TextOverlay::fontOfHeight(const std::string& fontname, int charheigh
     return name;
 
   // How high a line gets is only known after loading, and a font that was
-  // loaded keeps its letters. So one font measures and another one is used.
-  Ogre::FontPtr trial = __copyFont(font, name + " trial", charheight);
-  Ogre::MaterialPtr material = trial->getMaterial();
-  float height = 0;
-  if (material)
+  // loaded keeps its letters. So other fonts measure, until the lines of one
+  // are exactly as high as asked for: a line that is one pixel too high is
+  // squeezed, and then all edges of the letters lie between two pixels.
+  float best = charheight;
+  float distance = -1;
+  float size = charheight;
+  for (int i = 0; i < 12; i++)
   {
-    Ogre::TexturePtr texture = material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->_getTexturePtr();
-    const Ogre::Font::UVRect &uv = trial->getGlyphTexCoords('0');
-    height = (uv.bottom - uv.top) * texture->getHeight();
+    const std::string trial = name + " trial " + std::to_string(i);
+    const float height = __lineHeight(__copyFont(font, trial, size));
+    fonts.remove(trial, font->getGroup());
+    if (height <= 0)
+      return fontname;
+    const float off = fabs(height - charheight);
+    if (distance < 0 || off < distance)
+    {
+      best = size;
+      distance = off;
+    }
+    if (off < 0.01f)
+      break;
+    // The first step is a large one, then only little is missing.
+    if (i == 0)
+      size *= charheight / height;
+    else
+      size += (height > charheight) ? -0.2f : 0.2f;
   }
-  if (height <= 0)
-    return fontname;
-  __copyFont(font, name, charheight * charheight / height);
+  __copyFont(font, name, best);
   return name;
 }
