@@ -3116,9 +3116,21 @@
         "frequency": {
           "type": "number"
         },
+        "solver": {
+          "$ref": "#/definitions/solver"
+        },
         "solver_iterations": {
-          "type": "number"
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Shorthand for \"solver\": { \"iterations\": ... }."
         }
+      },
+      "not": {
+        "required": [
+          "solver",
+          "solver_iterations"
+        ]
       }
     },
     "size": {
@@ -3253,6 +3265,26 @@
               }
             }
           ]
+        }
+      }
+    },
+    "solver": {
+      "title": "solver",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$include": {
+          "type": "string",
+          "description": "Merge another JSON file (path relative to this file); sibling keys override."
+        },
+        "#tag": {
+          "const": "solver"
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Solver iterations: how often the solver goes over all joints and contacts within one physics step. A number, not a frequency; 10 if missing."
         }
       }
     },

@@ -24,6 +24,9 @@ as the concise canonical form this script rewrites configs into:
 - a child element with exactly one attribute collapses to an
   "elem_attr" key:
     "object": {"name": "main body"}  ->  "object_name": "main body"
+  Elements in EXPLICIT_ELEMENTS go the other way, so that a config says
+  whose number it is:
+    "solver_iterations": 250  ->  "solver": {"iterations": 250}
 - colour values gain the CSS-style "#" prefix: "#RRGGBB[AA]"
 - "sensors"/"actuators" containers written as tag-grouped objects
   ("sensors": {"deflection": [...], "ldr": [...]}) become flat tagged
@@ -50,6 +53,9 @@ TAGGED_CONTAINERS = {"sensors", "actuators"}
 # Pure plural containers: {"robots": {"robot": [...]}} flattens to
 # {"robots": [...]} (the parser knows the singular element).
 PLURAL_CONTAINERS = {"robots": "robot"}
+
+# Elements that keep their own object, also with a single attribute.
+EXPLICIT_ELEMENTS = {"solver"}
 
 # Canonical element names replacing cryptic legacy ones (the parser and
 # the Data* dispatch accept both; new files use the canonical name).
@@ -173,11 +179,31 @@ def tagged_array(container):
     return entries
 
 
+def expand_explicit(node):
+    """Turn {"solver_iterations": 250} into {"solver": {"iterations": 250}}."""
+    out = {}
+    for key, value in node.items():
+        element, _, attribute = key.partition("_")
+        # With both forms in one object one number would get lost here;
+        # they stay, and YARS rejects the file.
+        if (
+            element in EXPLICIT_ELEMENTS
+            and attribute
+            and is_scalar(value)
+            and element not in node
+        ):
+            out.setdefault(element, {})[attribute] = value
+        else:
+            out[key] = value
+    return out
+
+
 def canonicalize(node):
     if isinstance(node, list):
         return [canonicalize(item) for item in node]
     if not isinstance(node, dict):
         return node
+    node = expand_explicit(node)
     out = {}
     for key, value in node.items():
         if key == "#tag" and isinstance(value, str):
@@ -213,15 +239,9 @@ def canonicalize(node):
             if "$include" in value:
                 # Never resolve or restructure an include reference; its
                 # sibling keys are shallow overrides — canonicalize them
-                # individually (which may rename them, e.g. elem_attr
-                # collapse) but keep the reference dict intact.
-                resolved = {}
-                for k, v in value.items():
-                    if k == "$include":
-                        resolved[k] = v
-                    else:
-                        resolved.update(canonicalize({k: v}))
-                out[key] = resolved
+                # (which may rename them, e.g. elem_attr collapse) but
+                # keep the reference dict intact.
+                out[key] = canonicalize(value)
                 continue
             if key in TAGGED_CONTAINERS and all(
                 isinstance(v, (dict, list)) for v in value.values()
@@ -236,6 +256,7 @@ def canonicalize(node):
                 attribute, attribute_value = next(iter(value.items()))
                 if (
                     is_scalar(attribute_value)
+                    and key not in EXPLICIT_ELEMENTS
                     and "_" not in key
                     and not key.startswith("#")
                     and "_" not in attribute

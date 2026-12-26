@@ -33,6 +33,7 @@ jobs:
         run: |
           pip install --quiet jsonschema
           python3 scripts/json-schema-check.py
+          python3 tests/test_json_scripts.py
 
       - name: Install apt dependencies
         run: |

@@ -147,6 +147,23 @@ def main():
                        "than the last crucial change.",
     }
 
+    # The corpus uses the explicit form only; the shorthand stays valid.
+    iterations = {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "Solver iterations: how often the solver goes over "
+                       "all joints and contacts within one physics step. A "
+                       "number, not a frequency; 10 if missing.",
+    }
+    defs["solver"]["properties"]["iterations"] = iterations
+    defs["simulator"]["properties"]["solver_iterations"] = {
+        **iterations,
+        "description": "Shorthand for \"solver\": { \"iterations\": ... }.",
+    }
+    defs["simulator"]["properties"]["solver"] = {"$ref": "#/definitions/solver"}
+    defs["simulator"]["not"] = {"required": ["solver", "solver_iterations"]}
+
     schema = {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "$id": "https://github.com/kzahedi/YARS/schema/yars-config.schema.json",

@@ -3,7 +3,9 @@
     "version": "0.8.41",
     "simulator": {
       "frequency": 100,
-      "solver_iterations": 200
+      "solver": {
+        "iterations": 200
+      }
     },
     "screens": {
       "screen": {
