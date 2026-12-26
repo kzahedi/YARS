@@ -2,6 +2,8 @@
 #define __CONFIGURATION_CONTAINER_H__
 
 
+#include <atomic>
+
 #ifdef USE_THREAD_SAFE
 #  include "pthread.h"
 #endif // USE_THREAD_SAFE
@@ -238,23 +240,24 @@ class ConfigurationContainer
     bool          useRandomSeed();
 
   private:
+    // The atomic ones are shared by the simulation and the window.
     // one mutex for each variable, such that read/write or write/write cannot
     // occur at the same time
     P3D                       _cameraOrientation;
     P3D                       _cameraPosition;
-    bool                      _exit;
+    std::atomic<bool>         _exit;
     bool                      _syncGui;
     bool                      _useGui;
     bool                      _useAxesVisualisation;
     bool                      _useCapture;
     bool                      _useFollowMode;
-    bool                      _usePause;
+    std::atomic<bool>         _usePause;
     bool                      _useOsd;
     bool                      _usePrintFramesPerSecond;
-    bool                      _usePrintTimeInformation;
-    bool                      _useRealTimeMode;
+    std::atomic<bool>         _usePrintTimeInformation;
+    std::atomic<bool>         _useRealTimeMode;
     bool                      _useReset;
-    bool                      _useSingleStep;
+    std::atomic<bool>         _useSingleStep;
     bool                      _useTextures;
     bool                      _useTraces;
     bool                      _useVisualisation;
@@ -276,14 +279,14 @@ class ConfigurationContainer
     string                    _xml;
     std::vector<string>       _controllerLocations;
     string                    _yars;
-    unsigned long             _currentTimeStep;
-    unsigned long             _continousTimeStep;
+    std::atomic<unsigned long> _currentTimeStep;
+    std::atomic<unsigned long> _continousTimeStep;
     string                    _pathToLibs;
     string                    _pathToTextures;
     bool                      _paused;
     Colour                    _groundColour;
     Colour                    _skyColour;
-    double                     _realtimeFactor;
+    std::atomic<double>       _realtimeFactor;
     int                       _defaultSimulatorFrequency;
     int                       _defaultControllerFrequency;
     string                    _videoCodec;
