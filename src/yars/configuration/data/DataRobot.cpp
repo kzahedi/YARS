@@ -2,6 +2,9 @@
 #include "DataBinding.h"
 #include "DataPoseFactory.h"
 
+#include <stdexcept>
+#include <utility>
+
 #define YARS_STRING_POSE (char *)"pose"
 #define YARS_STRING_NAME (char *)"name"
 #define YARS_STRING_POSE_DEFINITION (char *)"pose_definition"
@@ -134,6 +137,7 @@ void DataRobot::add(DataParseElement *element)
     // __assignSensorsToObjects(); // only needs to be called after copying
     __collectActuatorObjects();
     __gatherGeoms();
+    __checkMuscles();
     __applyPose();
     __setActuatorsInController();
   }
@@ -223,6 +227,24 @@ DataActuator *DataRobot::actuator(int index)
 bool DataRobot::selfCollide()
 {
   return _selfCollide;
+}
+
+// The pose of a muscle depends on the objects that it connects.
+void DataRobot::__checkMuscles()
+{
+  for (auto *a : _actuators)
+  {
+    if (a->type() != DATA_ACTUATOR_MUSCLE)
+      continue;
+    DataMuscleActuator *m = (DataMuscleActuator *)a;
+    for (const auto &[key, name] : {std::make_pair("source", m->source()),
+                                    std::make_pair("destination", m->destination())})
+    {
+      if (findObject(name) == NULL)
+        throw std::runtime_error("muscle '" + m->name() + "': " + key + " is \"" + name +
+                                 "\", but must be the name of an object of the robot '" + _name + "'");
+    }
+  }
 }
 
 void DataRobot::__applyPose()

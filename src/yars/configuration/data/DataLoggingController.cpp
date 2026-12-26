@@ -49,7 +49,7 @@ DataLoggingController::DataLoggingController(DataNode *parent)
 
 DataLoggingController::~DataLoggingController()
 {
-  if(_controller != NULL) delete _controller;
+  // _controller belongs to the robot
   clear();
 }
 

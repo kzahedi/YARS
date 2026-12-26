@@ -100,7 +100,6 @@ void DataSoftBodyParameters::add(DataParseElement *element)
     element->set(YARS_STRING_AST,        kAST);
     element->set(YARS_STRING_VST,        kVST);
 
-    cout << "piterations: " << piterations << endl;
   }
   if(element->closing(YARS_STRING_SOFT_BODY_PARAMETER))
   {
@@ -141,7 +140,6 @@ DataSoftBodyParameters* DataSoftBodyParameters::copy()
   copy->kAST        = kAST;
   copy->kVST        = kVST;
 
-    cout << "copy piterations: " << piterations << endl;
   return copy;
 }
 

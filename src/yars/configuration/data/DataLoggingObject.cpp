@@ -51,7 +51,7 @@ DataLoggingObject::DataLoggingObject(DataNode *parent)
 
 DataLoggingObject::~DataLoggingObject()
 {
-  if(_object != NULL) delete _object;
+  // _object belongs to the robot or the environment
   clear();
 }
 

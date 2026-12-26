@@ -4,9 +4,7 @@
 #include <yars/util/Directories.h>
 #include <yars/util/YarsErrorHandler.h>
 
-#include <yars/configuration/YarsConfiguration.h>
-
-#include <yars/defines/defaults.h>
+#include <sstream>
 
 # define YARS_STRING_MODULE                    (char*)"module"
 # define YARS_STRING_NAME                      (char*)"name"
@@ -23,11 +21,24 @@ DataController::DataController(DataNode *parent)
   _frequency = 0;
 }
 
-void DataController::applySimulatorFrequency(int simFreq)
+void DataController::applySimulatorFrequency(int simFreq, int defaultFrequency, string robot)
 {
+  // JsonCheck says so when the default is used
+  if(_frequency <= 0) _frequency = defaultFrequency;
+
   if(simFreq % _frequency != 0)
   {
-    YarsErrorHandler::push("Simulator frequency must be a multiple of the behaviour frequency.");
+    int below = _frequency;
+    while(simFreq % below != 0) below--;
+    int above = _frequency;
+    while(above < simFreq && simFreq % above != 0) above++;
+
+    stringstream oss;
+    oss << "Robot \"" << robot << "\": controller.frequency is " << _frequency
+        << ", but simulator.frequency (" << simFreq << ") must be a multiple of it, for example ";
+    if(above > simFreq) oss << below;
+    else                oss << below << " or " << above;
+    YarsErrorHandler::push(oss.str());
   }
   _frequency = simFreq / _frequency;
 }
@@ -37,14 +48,14 @@ void DataController::add(DataParseElement *element)
   if(element->closing(YARS_STRING_CONTROLLER))
   {
     string n = _name;
-    Directories *dir = new Directories();
-    if(!dir->getController(&n, _name))
+    Directories directories;
+    if(!directories.getController(&n, _name))
     {
-      YarsErrorHandler::push("Controller '%s' not found", _name.c_str());
+      YarsErrorHandler::push("Controller '%s' not found (controller.module, looked for in ., ./lib, "
+                             "~/.yars/lib, /usr/local/lib and the folder given with --lib)", _name.c_str());
     }
     _name   = n;
 
-    if(_frequency == 0) _frequency = DEFAULT_CONTROLLER_FREQUENCY;
     current = parent;
 
   }
@@ -52,7 +63,8 @@ void DataController::add(DataParseElement *element)
   {
     element->set(YARS_STRING_MODULE,    _module);
     element->set(YARS_STRING_FREQUENCY, _frequency);
-    _name = _module;
+    _name       = _module;
+    _moduleName = _module;
   }
   if(element->opening(YARS_STRING_PARAMETER))
   {
@@ -78,6 +90,7 @@ DataController* DataController::copy()
   DataController *copy = new DataController(NULL);
   copy->_module    = _module;
   copy->_name      = _name;
+  copy->_moduleName = _moduleName;
   copy->_frequency = _frequency;
   for(std::vector<DataParameter*>::iterator i = begin(); i != end(); i++)
   {
@@ -162,6 +175,11 @@ bool DataController::getLoggable(string name, std::vector<double> &vec)
 string DataController::name()
 {
   return _name;
+}
+
+string DataController::moduleName()
+{
+  return _moduleName;
 }
 
 

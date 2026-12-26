@@ -25,6 +25,7 @@ class DataController : public DataNode, public std::vector<DataParameter*>
 
     string module();
     string name();
+    string moduleName(); // as written in the config, name() is the found file
     void setModule(string module);
     DataController* copy();
 
@@ -52,7 +53,7 @@ class DataController : public DataNode, public std::vector<DataParameter*>
     void unlockOSD();
 
     int frequency();
-    void applySimulatorFrequency(int simFreq);
+    void applySimulatorFrequency(int simFreq, int defaultFrequency, string robot);
 
   protected:
     string                            _module;
@@ -67,6 +68,8 @@ class DataController : public DataNode, public std::vector<DataParameter*>
     std::vector<DataActuator*>        _actuators;
     pthread_mutex_t                   _osdMutex;
     int                               _frequency;
+    // At the end: controllers built before it was added still find the others
+    string                            _moduleName;
 };
 
 #endif // __DATA_CONTROLLER_H__

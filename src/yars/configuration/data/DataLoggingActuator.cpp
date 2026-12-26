@@ -55,7 +55,7 @@ DataLoggingActuator::DataLoggingActuator(DataNode *parent)
 
 DataLoggingActuator::~DataLoggingActuator()
 {
-  if(_actuator != NULL) delete _actuator;
+  // _actuator belongs to the robot
   clear();
 }
 

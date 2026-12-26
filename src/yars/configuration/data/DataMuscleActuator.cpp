@@ -11,6 +11,7 @@
 #include <yars/defines/mutex.h>
 
 #include <cstdlib>
+#include <stdexcept>
 
 #define YARS_STRING_VISUALISE (char *)"visualise"
 // #define YARS_STRING_FRICTION (char *)"friction"
@@ -119,6 +120,8 @@ DataMuscleActuator::DataMuscleActuator(DataNode *parent)
   _noise = std::make_unique<DataNoise>(this);
   _filter = NULL;
   _deflectionSet = false;
+  _srcGlobal = false;
+  _dstGlobal = false;
   _currentTransitionalVelocity = 0.0;
   _appliedForce = 0.0;
   _appliedVelocity = 0.0;
@@ -205,7 +208,8 @@ void DataMuscleActuator::add(DataParseElement *element)
   if (_parsingSourceAnchor)
   {
     _srcObject = DataObjectFactory::object(element, this);
-    current = _srcObject;
+    if (_srcObject != NULL)
+      current = _srcObject;
     _parsingSourceAnchor = false;
   }
   if (element->opening(YARS_STRING_SOURCE_ANCHOR))
@@ -223,7 +227,8 @@ void DataMuscleActuator::add(DataParseElement *element)
   if (_parsingDestinationAnchor == true)
   {
     _dstObject = DataObjectFactory::object(element, this);
-    current = _dstObject;
+    if (_dstObject != NULL)
+      current = _dstObject;
     _parsingDestinationAnchor = false;
   }
 
@@ -346,6 +351,12 @@ void DataMuscleActuator::applyOffset(Pose offset)
 
 void DataMuscleActuator::__close()
 {
+  if (_srcObject == NULL)
+    throw std::runtime_error("muscle '" + _name + "' needs a source_anchor with an object inside, "
+                             "for example \"sphere\"");
+  if (_dstObject == NULL)
+    throw std::runtime_error("muscle '" + _name + "' needs a destination_anchor with an object inside, "
+                             "for example \"sphere\"");
   __setMapping();
 
   // 2. create ball joints

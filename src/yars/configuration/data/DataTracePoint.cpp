@@ -34,6 +34,7 @@ void DataTracePoint::add(DataParseElement *element)
 {
   if(element->closing(YARS_STRING_POINT))
   {
+    if(_max < 1) _max = 1;
     set_capacity(_max);
     current = parent;
   }

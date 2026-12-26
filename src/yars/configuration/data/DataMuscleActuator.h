@@ -216,33 +216,33 @@ private:
   bool _srcOffsetInWorldCoordinates;
   Pose _dstOffset;
   bool _dstOffsetInWorldCoordinates;
-  bool _visualise;
+  bool _visualise = false;
   pthread_mutex_t _mutex = PTHREAD_MUTEX_INITIALIZER;
-  DataObject *_srcObject;
-  DataObject *_dstObject;
+  DataObject *_srcObject = NULL;
+  DataObject *_dstObject = NULL;
   DataActuator *_srcConnector;
   DataActuator *_dstConnector;
   bool _parsingSourceAnchor;
   bool _parsingDestinationAnchor;
-  double _friction;
+  double _friction = 0.0;
 
-  double _lengthComponentW;
-  double _lengthComponentC;
-  double _lengthComponentOptimalLength;
-  bool _lengthComponentUse;
+  double _lengthComponentW = 0.0;
+  double _lengthComponentC = 0.0;
+  double _lengthComponentOptimalLength = 0.0;
+  bool _lengthComponentUse = false;
 
-  double _velocityComponentN;
-  double _velocityComponentK;
-  double _velocityComponentMaxVelocity;
-  bool _velocityComponentUse;
+  double _velocityComponentN = 0.0;
+  double _velocityComponentK = 0.0;
+  double _velocityComponentMaxVelocity = 0.0;
+  bool _velocityComponentUse = false;
 
-  double _erp;
-  double _cfm;
+  double _erp = 0.0;
+  double _cfm = 0.0;
 
   double _fl;
   double _fv;
-  double _muscleLength;
-  double _muscleVelocity;
+  double _muscleLength = 0.0;
+  double _muscleVelocity = 0.0;
 
   bool _visualiseMuscle;
 

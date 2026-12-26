@@ -68,6 +68,7 @@ DataPointLightSource* DataPointLightSource::copy()
   copy->_brightness     = _brightness;
   copy->_name           = _name;
   copy->_size           = _size;
+  copy->_draw           = _draw;
   return copy;
 }
 

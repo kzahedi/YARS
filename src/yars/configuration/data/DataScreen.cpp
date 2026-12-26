@@ -140,15 +140,14 @@ void DataScreen::add(DataParseElement *element)
   }
   if (element->opening(YARS_STRING_WINDOW_SIZE))
   {
-    if (element->hasAttriute(YARS_STRING_HEIGHT))
-    {
-      int height;
-      int width;
-      element->set(YARS_STRING_HEIGHT, height);
-      element->set(YARS_STRING_WIDTH, width);
+    int height = 0;
+    int width = 0;
+    element->set(YARS_STRING_HEIGHT, height);
+    element->set(YARS_STRING_WIDTH, width);
+    if (width > 0)
       _screenGeometry.setWidth(width);
+    if (height > 0)
       _screenGeometry.setHeight(height);
-    }
   }
   if (element->opening(YARS_STRING_RESOLUTION))
   {
@@ -184,25 +183,16 @@ void DataScreen::add(DataParseElement *element)
       _screenGeometry.setWidth(800);
       _screenGeometry.setHeight(600);
     }
-    else
-    {
-      YarsErrorHandler::push("Unknown resolution given");
-      exit(-1);
-    }
+    // JsonCheck says so when the name is unknown
   }
   if (element->opening(YARS_STRING_POSITION))
   {
-    int x;
-    int y;
+    int x = _screenGeometry.x();
+    int y = _screenGeometry.y();
     element->set(YARS_STRING_X, x);
     element->set(YARS_STRING_Y, y);
     _screenGeometry.setXY(x, y);
   }
-  // if(element->opening(YARS_STRING_AXIS))
-  // {
-  //   Axis a;
-  //   _axes.push_back(a);
-  // }
   if (element->opening(YARS_STRING_CAMERA))
   {
     current = _camera;
@@ -227,16 +217,6 @@ void DataScreen::add(DataParseElement *element)
     element->set(YARS_STRING_OSD_FONT_COLOR, color);
     if (color != "")
       DataColourFactory::set(_fontRobotColour, color);
-  }
-
-  if (element->opening(YARS_STRING_POSE))
-  {
-    DataPoseFactory::set(_axes[_axes.size() - 1], element);
-  }
-
-  if (element->opening(YARS_STRING_SCALE))
-  {
-    DataScaleFactory::set(_axes[_axes.size() - 1].scale, element);
   }
 }
 

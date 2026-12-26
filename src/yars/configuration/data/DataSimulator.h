@@ -122,6 +122,7 @@ class DataSimulator : public DataNode
      * @param element
      * @sa    DataParseElement
      */
+    void __setSimulatorFrequency(int frequency);
     void __processControlParameters(DataParseElement *element);
 
     int      _simulatorFrequency;

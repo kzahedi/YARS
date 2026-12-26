@@ -68,7 +68,7 @@ class DataActuator : public DataNode
 
 
   protected:
-    int        _controlType;
+    int        _controlType = 0; // none
     P3D        _axisPosition;
     Quaternion _axisOrientation;
 

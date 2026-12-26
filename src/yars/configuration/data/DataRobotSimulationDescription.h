@@ -151,6 +151,7 @@ class DataRobotSimulationDescription : public DataNode
     void __updateActuatorsContainer();
     void __updateControllersContainer();
     void __applySimulatorFrequencyToControllers();
+    void __addMissingParts();
     void __convertForces();
 
     Version          _version;

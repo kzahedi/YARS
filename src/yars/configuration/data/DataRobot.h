@@ -193,6 +193,7 @@ class DataRobot : public DataNode
     void __collectActuatorObjects();
   private:
     void __applyPose();
+    void __checkMuscles();
     void __setMotorVector();
     void __setSensorVector();
     void __setActuatorsInController();

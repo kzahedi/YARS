@@ -1,6 +1,7 @@
 #ifndef YARS_CONFIGURATION_JSON_JSON_PARSER_H
 #define YARS_CONFIGURATION_JSON_JSON_PARSER_H
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -73,12 +74,18 @@ namespace yars
  * by DataParseElement::requiredAttribute at the read site and reported
  * as "<file>: <element>: missing attribute '<name>'" through the same
  * `errors` path. Attributes read via the optional element->set()/
- * binding-table rows keep their legacy silently-default semantics; the
- * JSON Schema (schema/) additionally flags them while editing.
+ * binding-table rows keep their legacy semantics: what is not there, or is
+ * not understood, leaves the default. Everything that the schema does not
+ * allow is told to `warn` (see JsonCheck.h), which prints to stderr if none
+ * is given. A config that could be read before is never refused for it.
  */
 bool parseJsonConfig(const std::string &jsonPath,
                       DataRobotSimulationDescription *root,
                       std::vector<std::string> &errors);
+bool parseJsonConfig(const std::string &jsonPath,
+                      DataRobotSimulationDescription *root,
+                      std::vector<std::string> &errors,
+                      const std::function<void(const std::string &)> &warn);
 
 } // namespace yars
 

@@ -1,7 +1,7 @@
 #include <yars/configuration/data/DataSimulator.h>
 
 #include <yars/defines/defaults.h>
-#include <yars/util/YarsErrorHandler.h>
+#include <yars/configuration/YarsConfiguration.h>
 
 #include <iostream>
 
@@ -22,7 +22,7 @@ using namespace std;
 DataSimulator::DataSimulator(DataNode *parent)
   : DataNode(parent)
 {
-  _simulatorFrequency  = -1;
+  __setSimulatorFrequency(0);
   _randomSeed          = -1;
   _useRandomSeed       = false;
   _iterations          = -1;
@@ -60,7 +60,9 @@ void DataSimulator::add(DataParseElement *element)
 {
   if(element->opening(YARS_STRING_SIMULATOR))
   {
-    element->set(YARS_STRING_FREQUENCY, _simulatorFrequency);
+    int frequency = 0;
+    element->set(YARS_STRING_FREQUENCY, frequency);
+    __setSimulatorFrequency(frequency);
   }
 
   // JsonParser has checked the number and that it is given only once.
@@ -77,14 +79,18 @@ void DataSimulator::add(DataParseElement *element)
 
   if(element->closing(YARS_STRING_SIMULATOR))
   {
-
-    if(_simulatorFrequency == 0) _simulatorFrequency = DEFAULT_SIMULATION_FREQUENCY;
-    _stepSize = 1.0 / ((double) _simulatorFrequency);
-
     current = parent;
   }
 }
 
+
+void DataSimulator::__setSimulatorFrequency(int frequency)
+{
+  // JsonCheck says so when the default is used
+  if(frequency <= 0) frequency = YarsConfiguration::instance()->getDefaultSimulatorFrequency();
+  _simulatorFrequency = frequency;
+  _stepSize           = 1.0 / ((double) _simulatorFrequency);
+}
 
 void DataSimulator::__processControlParameters(DataParseElement *element)
 {

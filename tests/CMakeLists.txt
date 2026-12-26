@@ -20,7 +20,9 @@ add_executable(
   types/test_pose.cpp
   regression/test_braitenberg.cpp
   unit/test_circular_buffer.cpp
+  unit/test_configuration_check.cpp
   unit/test_data_binding.cpp
+  unit/test_reset.cpp
   unit/test_solver_iterations.cpp
   integration/test_simulation.cpp
 )

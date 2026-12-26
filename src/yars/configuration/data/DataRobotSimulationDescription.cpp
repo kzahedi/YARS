@@ -1,5 +1,6 @@
 #include <yars/configuration/data/DataRobotSimulationDescription.h>
 
+#include <yars/configuration/YarsConfiguration.h>
 #include <yars/configuration/data/XmlChangeLog.h>
 
 #include <yars/util/StringTokeniser.h>
@@ -162,9 +163,13 @@ void DataRobotSimulationDescription::__getChild(DataParseElement *element)
     string v;
     element->set(YARS_STRING_VERSION, v);
     std::vector<string> vs = StringTokeniser::tokenise(v, ".");
-    _version.major = atoi(vs[0].c_str());
-    _version.minor = atoi(vs[1].c_str());
-    _version.patch = atoi(vs[2].c_str());
+    _version = XmlChangeLog::version(); // if none is given, see JsonCheck
+    if(vs.size() >= 3)
+    {
+      _version.major = atoi(vs[0].c_str());
+      _version.minor = atoi(vs[1].c_str());
+      _version.patch = atoi(vs[2].c_str());
+    }
     if(_version > XmlChangeLog::version())
     {
       YarsErrorHandler *e = YarsErrorHandler::instance();
@@ -222,6 +227,7 @@ void DataRobotSimulationDescription::__getChild(DataParseElement *element)
 
   if(element->closing(YARS_STRING_ROSIML))
   {
+    __addMissingParts();
     __checkUniqness();
     __updateGeomsContainer();
     __updateSensorsContainer();
@@ -236,9 +242,17 @@ void DataRobotSimulationDescription::__getChild(DataParseElement *element)
 }
 
 
+// All other parts of YARS take it for granted that these exist.
+void DataRobotSimulationDescription::__addMissingParts()
+{
+  if(_simulator   == NULL) _simulator   = new DataSimulator(this);
+  if(_screens     == NULL) _screens     = new DataScreens(this);
+  if(_environment == NULL) _environment = new DataEnvironment(this);
+  if(_robots      == NULL) _robots      = new DataRobots(this);
+}
+
 void DataRobotSimulationDescription::__applySimulatorFrequencyToControllers()
 {
-  _controllers->clear();
   if(_robots != NULL)
   {
     for(std::vector<DataRobot*>::iterator m = _robots->begin();
@@ -246,7 +260,9 @@ void DataRobotSimulationDescription::__applySimulatorFrequencyToControllers()
     {
       if((*m)->controller() != NULL)
       {
-        (*m)->controller()->applySimulatorFrequency(_simulator->simulatorFrequency());
+        (*m)->controller()->applySimulatorFrequency(_simulator->simulatorFrequency(),
+                                                   YarsConfiguration::instance()->getDefaultControllerFrequency(),
+                                                   (*m)->name());
       }
     }
   }
@@ -405,9 +421,23 @@ void DataRobotSimulationDescription::__updateTraces()
 
   if(_traces->p_size() != 0)
     for(std::vector<DataTracePoint*>::iterator p = _traces->p_begin(); p != _traces->p_end(); p++)
+    {
+      bool found = false;
       for(DataObjects::iterator o = _geoms->begin(); o != _geoms->end(); o++)
+      {
         if((*p)->target() == (*o)->name())
+        {
           (*p)->setTarget(*o);
+          found = true;
+        }
+      }
+      if(!found)
+      {
+        YarsErrorHandler *e = YarsErrorHandler::instance();
+        (*e) << "Could not find the target " << (*p)->target() << " for trace point";
+        YarsErrorHandler::push();
+      }
+    }
 }
 
 void DataRobotSimulationDescription::__updateGeomsContainer()

@@ -1,4 +1,7 @@
 #include <yars/configuration/json/JsonParser.h>
+#include <yars/configuration/json/JsonCheck.h>
+
+#include <yars/configuration/YarsConfiguration.h>
 
 #include <yars/configuration/data/DataParseAttribute.h>
 #include <yars/configuration/data/DataParseElement.h>
@@ -6,11 +9,13 @@
 
 #include <yars/defines/defaults.h>
 
+
 #include <nlohmann/json.hpp>
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <regex>
 #include <set>
@@ -24,24 +29,6 @@ namespace yars
 
 namespace
 {
-
-// All attribute values must be stringified before being handed to
-// DataParseAttribute::setValue — the Data* classes' typed accessors
-// (intValue/realValue/boolValue) do atoi/atof/"true"-compare on the stored
-// string (see docs/planning/json-migration-notes.md §1). XmlToJson always
-// emits strings for attribute fields, but be robust to a hand-written or
-// hand-edited JSON config that used a native JSON number/bool.
-std::string toAttributeString(const ordered_json &value)
-{
-  if (value.is_string())
-    return value.get<std::string>();
-  if (value.is_boolean())
-    return value.get<bool>() ? "true" : "false";
-  // Numbers (and anything else scalar): dump() renders a plain textual
-  // form ("3.5", "12", ...) that atof/atoi parse identically to what an
-  // XML attribute string would have looked like.
-  return value.dump();
-}
 
 // Canonical element names map onto the legacy names the Data* dispatch
 // expects. The snake_case names never conflict with the "elem_attr"
@@ -59,32 +46,8 @@ const std::map<std::string, std::string> &elementNameAliases()
   return aliases;
 }
 
-// Retired legacy spellings (0.14): rejected with a migration hint
+// Retired legacy spellings (0.14) are rejected with a migration hint
 // instead of being silently half-parsed as unknown elements.
-const std::map<std::string, std::string> &retiredElementNames()
-{
-  static const std::map<std::string, std::string> retired = {
-      {"ldr", "light"},
-      {"ov", "object_velocity"},
-      {"oav", "object_angular_velocity"},
-      {"srcAnchor", "source_anchor"},
-      {"dstAnchor", "destination_anchor"},
-      // camelCase spellings shipped briefly in v0.12.0:
-      {"objectVelocity", "object_velocity"},
-      {"objectAngularVelocity", "object_angular_velocity"},
-      {"sourceAnchor", "source_anchor"},
-      {"destinationAnchor", "destination_anchor"},
-      // box face textures (legacy first..sixth):
-      {"first", "top"},
-      {"second", "left"},
-      {"third", "bottom"},
-      {"fourth", "right"},
-      {"fifth", "front"},
-      {"sixth", "back"},
-  };
-  return retired;
-}
-
 std::string internalElementName(const std::string &name)
 {
   const auto retired = retiredElementNames().find(name);
@@ -198,7 +161,8 @@ void emitElement(const std::string &canonicalTag, const ordered_json &object,
         emitTaggedChild(tag, child, root);
     }
     else if (isTaggedChildArray(value) ||
-             (value.is_array() && pluralContainers().count(key) != 0 &&
+             (value.is_array() && !value.empty() &&
+              pluralContainers().count(key) != 0 &&
               !(value.front().is_object() &&
                 value.front().contains(pluralContainers().at(key)))))
     {
@@ -487,6 +451,16 @@ bool parseJsonConfig(const std::string &jsonPath,
                       DataRobotSimulationDescription *root,
                       std::vector<std::string> &errors)
 {
+  return parseJsonConfig(jsonPath, root, errors,
+                         [](const std::string &warning)
+                         { std::cerr << "WARNING: " + warning + "\n"; });
+}
+
+bool parseJsonConfig(const std::string &jsonPath,
+                      DataRobotSimulationDescription *root,
+                      std::vector<std::string> &errors,
+                      const std::function<void(const std::string &)> &warn)
+{
   try
   {
     // Stdin ("-") is intentionally unsupported here — see JsonParser.h and
@@ -516,6 +490,17 @@ bool parseJsonConfig(const std::string &jsonPath,
 
     if (document["yars"].contains("simulator"))
       checkSimulator(document["yars"]["simulator"]);
+
+    const ConfigFindings findings = checkConfig(
+        document,
+        {{"simulator", YarsConfiguration::instance()->getDefaultSimulatorFrequency()},
+         {"controller", YarsConfiguration::instance()->getDefaultControllerFrequency()}});
+    for (const auto &warning : findings.warnings)
+      warn(warning);
+    for (const auto &error : findings.errors)
+      errors.push_back(jsonPath + ": " + error);
+    if (!findings.errors.empty())
+      return false;
 
     emitElement("rosiml", document["yars"], root);
     return true;
