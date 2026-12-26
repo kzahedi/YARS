@@ -67,14 +67,14 @@ DataScreen::DataScreen(DataNode *parent)
   _camera = new DataCamera(this);
 
   _fontTimeName = "Time";
-  _fontTimeSize = 24;
-  _fontTimeColour = Colour(46.0f / 255.0f, 72.0f / 255.0f, 92.0f / 255.0f, 1.f);
+  _fontTimeSize = 18;
+  _fontTimeColour = Colour(46.0f / 255.0f, 72.0f / 255.0f, 92.0f / 255.0f, 0.8f);
   _fontTimeWidth = 200;
   _fontTimeHeight = 100;
 
   _fontRobotName = "Robot";
   _fontRobotSize = 16;
-  _fontRobotColour = Colour(46.0f / 255.0f, 72.0f / 255.0f, 92.0f / 255.0f, 1.f);
+  _fontRobotColour = Colour(46.0f / 255.0f, 72.0f / 255.0f, 92.0f / 255.0f, 0.8f);
   _fontRobotWidth = 200;
   _fontRobotHeight = 100;
 

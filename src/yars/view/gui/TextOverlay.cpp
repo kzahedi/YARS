@@ -2,6 +2,12 @@
 
 #include <yars/view/gui/ColoredTextAreaOverlayElementFactory.h>
 
+#include <OGRE/OgreTechnique.h>
+#include <OGRE/OgreTexture.h>
+#include <OGRE/Overlay/OgreFont.h>
+#include <OGRE/Overlay/OgreFontManager.h>
+#include <OGRE/Overlay/OgreTextAreaOverlayElement.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -141,4 +147,47 @@ bool TextOverlay::hasOverlay(const std::string& ID)
 {
   Ogre::OverlayElement* textBox = _overlayMgr->getOverlayElement(ID);
   return (textBox != NULL);
+}
+
+void TextOverlay::alignRight(const std::string& ID)
+{
+  static_cast<Ogre::TextAreaOverlayElement*>(_overlayMgr->getOverlayElement(ID))->setAlignment(Ogre::TextAreaOverlayElement::Right);
+}
+
+static Ogre::FontPtr __copyFont(const Ogre::FontPtr &font, const std::string &name, float size)
+{
+  Ogre::FontPtr copy = Ogre::FontManager::getSingleton().create(name, font->getGroup());
+  copy->setType(font->getType());
+  copy->setSource(font->getSource());
+  copy->setTrueTypeResolution(font->getTrueTypeResolution());
+  copy->setTrueTypeSize(size);
+  copy->load();
+  return copy;
+}
+
+std::string TextOverlay::fontOfHeight(const std::string& fontname, int charheight)
+{
+  Ogre::FontManager &fonts = Ogre::FontManager::getSingleton();
+  Ogre::FontPtr font = fonts.getByName(fontname, "General");
+  if (!font || font->getType() != Ogre::FT_TRUETYPE || charheight <= 0)
+    return fontname;
+  const std::string name = fontname + " " + std::to_string(charheight);
+  if (fonts.getByName(name, font->getGroup()))
+    return name;
+
+  // How high a line gets is only known after loading, and a font that was
+  // loaded keeps its letters. So one font measures and another one is used.
+  Ogre::FontPtr trial = __copyFont(font, name + " trial", charheight);
+  Ogre::MaterialPtr material = trial->getMaterial();
+  float height = 0;
+  if (material)
+  {
+    Ogre::TexturePtr texture = material->getTechnique(0)->getPass(0)->getTextureUnitState(0)->_getTexturePtr();
+    const Ogre::Font::UVRect &uv = trial->getGlyphTexCoords('0');
+    height = (uv.bottom - uv.top) * texture->getHeight();
+  }
+  if (height <= 0)
+    return fontname;
+  __copyFont(font, name, charheight * charheight / height);
+  return name;
 }

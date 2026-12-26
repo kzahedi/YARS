@@ -1,7 +1,7 @@
 font Time
 {
     type       truetype
-    source     FreeSansBold.otf
+    source     FreeSans.ttf
     size       22
     resolution 96
 }
@@ -9,7 +9,7 @@ font Time
 font Robot
 {
     type       truetype
-    source     FreeSansBold.otf
+    source     FreeSans.ttf
     size       22
     resolution 96
 }
@@ -17,7 +17,7 @@ font Robot
 font Legend
 {
     type       truetype
-    source     FreeSansBold.otf
+    source     FreeSans.ttf
     size       24
     resolution 96
 }
