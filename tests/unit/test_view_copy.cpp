@@ -5,8 +5,12 @@
 #include <yars/configuration/data/ViewCopy.h>
 #include <yars/configuration/json/JsonParser.h>
 
+#include <nlohmann/json.hpp>
+
 #include <atomic>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -31,9 +35,16 @@ class ViewCopyTest : public ::testing::Test
     void load(const std::string &scene)
     {
       Data::instance()->clear();
+      // Without the controllers, because their libraries are looked for in the current folder.
+      nlohmann::json config = nlohmann::json::parse(std::ifstream(std::string(YARS_PROJECT_ROOT) + "/xml/" + scene));
+      for (auto &r : config["yars"]["robots"])
+        r.erase("controller");
+      const std::string file = ::testing::TempDir() + "view-copy-" + scene;
+      std::ofstream(file) << config;
       std::vector<std::string> errors;
-      ASSERT_TRUE(yars::parseJsonConfig(std::string(YARS_PROJECT_ROOT) + "/xml/" + scene,
-                                        Data::instance()->newSpecification(), errors));
+      const bool read = yars::parseJsonConfig(file, Data::instance()->newSpecification(), errors);
+      std::filesystem::remove(file);
+      ASSERT_TRUE(read) << (errors.empty() ? "" : errors.front());
       Data::instance()->initialise();
       ASSERT_GT(robot()->g_size(), 1);
     }
