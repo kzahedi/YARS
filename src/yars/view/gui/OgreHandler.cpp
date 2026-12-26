@@ -3,6 +3,7 @@
 #include "MaterialManager.h"
 #include "ShaderManager.h"
 #include "ShadowMapper.h"
+#include <yars/configuration/YarsConfiguration.h>
 #include <yars/configuration/data/Data.h>
 #include <yars/util/Directories.h>
 #include <algorithm>
@@ -149,6 +150,7 @@ OgreHandler *OgreHandler::instance()
 }
 
 OgreHandler::OgreHandler()
+    : _recording(__YARS_GET_USE_CAPTURE_CL || !__YARS_GET_FRAMES_DIRECTORY.empty())
 {
   Ogre::LogManager *lm = new Ogre::LogManager();
   lm->createLog("ogre.log", true, false, false); // create silent logging
@@ -524,7 +526,7 @@ void OgreHandler::step(std::function<bool()> aim)
   {
     _sceneGraph->update();
     for (int i = 0; aim && !aim() && i < 2; i++) _sceneGraph->update();
-    _root->renderOneFrame();
+    __draw();
   }
   catch (const Ogre::Exception &e)
   {
@@ -553,6 +555,33 @@ void OgreHandler::step(std::function<bool()> aim)
       reported = true;
     }
   }
+}
+
+// A recording shows the same clouds each time, no matter how long a picture
+// takes, how many steps lie between two pictures, or how often a step is drawn.
+void OgreHandler::__draw()
+{
+  const unsigned long step = __YARS_GET_CONTINUOUS_STEP;
+  const unsigned long steps = step > _drawnStep ? step - _drawnStep : 0;
+  _drawnStep = step; // before drawing, which may end with an exception
+
+  if (_recording)
+  {
+    _clockStopped = true;
+    _root->renderOneFrame(steps * __YARS_GET_STEP_SIZE);
+    return;
+  }
+
+  // Otherwise the clouds would jump by the length of the recording.
+  if (_clockStopped)
+    _root->clearEventTimes();
+  _clockStopped = false;
+  _root->renderOneFrame();
+}
+
+void OgreHandler::setRecording(bool recording)
+{
+  _recording = recording;
 }
 
 Ogre::Root *OgreHandler::root()
