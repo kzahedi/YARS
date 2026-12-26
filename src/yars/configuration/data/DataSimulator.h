@@ -20,6 +20,7 @@
  * <ul>
  *   <li> Update Frequency of the behaviour </li>
  *   <li> Update Frequency of the physics engine </li>
+ *   <li> [OPTIONAL] Solver iterations within one physics step </li>
  *   <li> [OPTIONAL] Maximal number of iterations (physics) </li>
  *   <li> [OPTIONAL] Number of iterations (physics) after which the simulator is
  *        automatically reset. </li>
@@ -91,6 +92,13 @@ class DataSimulator : public DataNode
     bool useRandomSeed();
     void setRandomSeed(int seed);
     int  getRandomSeed();
+
+    /**
+     * @brief How often the solver goes over all joints and contacts within
+     * one physics step. A number, not a frequency.
+     *
+     * It is set to 10, if the parameter was not given in the configuration.
+     */
     int  getSolverIterations();
 
     /** Takes effect with the next physics step and stays after a reset. */

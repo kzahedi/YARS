@@ -7,6 +7,9 @@
 #define DEFAULT_CAPTURE_NAME                    "yars.mp4"
 
 #define DEFAULT_SIMULATION_FREQUENCY            100        // in Hz
+#define DEFAULT_SOLVER_ITERATIONS               10         // per physics step
+#define MINIMAL_SOLVER_ITERATIONS               1
+#define MAXIMAL_SOLVER_ITERATIONS               10000
 #define DEFAULT_CAPTURE_FRAME_RATE              50         // in Hz
 #define DEFAULT_CONTROLLER_FREQUENCY            10         // in Hz
 

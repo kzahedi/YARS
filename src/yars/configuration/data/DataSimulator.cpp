@@ -27,7 +27,7 @@ DataSimulator::DataSimulator(DataNode *parent)
   _useRandomSeed       = false;
   _iterations          = -1;
   _autoReset           = -1;
-  _solverIterations    = 10;
+  _solverIterations    = DEFAULT_SOLVER_ITERATIONS;
   _controlType         = CONTROL_TYPE_SIMULATOR;
 }
 
@@ -63,7 +63,7 @@ void DataSimulator::add(DataParseElement *element)
     element->set(YARS_STRING_FREQUENCY, _simulatorFrequency);
   }
 
-
+  // JsonParser has checked the number and that it is given only once.
   if(element->opening(YARS_STRING_SOLVER))
   {
     element->set(YARS_STRING_ITERATIONS, _solverIterations);

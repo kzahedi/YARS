@@ -4,11 +4,15 @@
 #include <yars/configuration/data/DataParseElement.h>
 #include <yars/configuration/data/DataRobotSimulationDescription.h>
 
+#include <yars/defines/defaults.h>
+
 #include <nlohmann/json.hpp>
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <vector>
@@ -382,6 +386,101 @@ ordered_json loadConfigFile(const std::filesystem::path &path,
   return document;
 }
 
+void checkSolverIterations(const std::string &name, const ordered_json &value)
+{
+  static const std::regex wholeNumber("[0-9]+(\\.0+)?");
+  const std::string text = toAttributeString(value);
+  const double number = std::regex_match(text, wholeNumber)
+                            ? std::strtod(text.c_str(), nullptr)
+                            : 0.0;
+  if (number < MINIMAL_SOLVER_ITERATIONS || number > MAXIMAL_SOLVER_ITERATIONS)
+    throw std::runtime_error(
+        name + " is " + value.dump() + ", but must be a whole number from " +
+        std::to_string(MINIMAL_SOLVER_ITERATIONS) + " to " +
+        std::to_string(MAXIMAL_SOLVER_ITERATIONS) +
+        " (how often the solver goes over all joints and contacts within "
+        "one physics step)");
+}
+
+void checkSolver(const ordered_json &solver)
+{
+  if (solver.is_null())
+    return; // an empty element, so the default is used
+  if (!solver.is_object())
+    throw std::runtime_error("solver is " + solver.dump() +
+                             ", but must be an object like "
+                             "{ \"iterations\": 250 }");
+  for (const auto &entry : solver.items())
+  {
+    if (entry.key() == "#tag")
+      continue;
+    if (entry.key() != "iterations")
+      throw std::runtime_error("unknown name 'solver." + entry.key() +
+                               "' — solver only has 'iterations'");
+    checkSolverIterations("solver.iterations", entry.value());
+  }
+}
+
+// The solver decides how exact the whole physics is. A mistake there must
+// not turn silently into another number, as it would further down: atoi
+// reads 12.5 as 12 and "many" as 0, and unknown names are skipped.
+void checkSimulator(const ordered_json &simulator)
+{
+  if (simulator.is_array())
+  {
+    for (const auto &entry : simulator)
+      checkSimulator(entry);
+    return;
+  }
+  if (!simulator.is_object())
+    return;
+
+  int solvers = 0;
+  for (const auto &entry : simulator.items())
+  {
+    const std::string &key = entry.key();
+    const ordered_json &value = entry.value();
+    if (key == "solver" && value.is_array())
+    {
+      for (const auto &solver : value)
+      {
+        checkSolver(solver);
+        solvers++;
+      }
+    }
+    else if (key == "solver")
+    {
+      checkSolver(value);
+      solvers++;
+    }
+    else if (key == "solver_iterations")
+    {
+      checkSolverIterations(key, value);
+      solvers++;
+    }
+    else if (key.rfind("solver_", 0) == 0)
+    {
+      throw std::runtime_error("unknown name '" + key +
+                               "' — solver only has 'iterations'");
+    }
+    else if (key == "#children")
+    {
+      for (const auto &child : value)
+      {
+        if (!child.is_object() || child.value("#tag", ordered_json()) != "solver")
+          continue;
+        checkSolver(child);
+        solvers++;
+      }
+    }
+  }
+  if (solvers > 1)
+    throw std::runtime_error(
+        "solver is given more than once in simulator — keep one, either "
+        "\"solver\": { \"iterations\": ... } or its shorthand "
+        "\"solver_iterations\": ...");
+}
+
 } // namespace
 
 bool parseJsonConfig(const std::string &jsonPath,
@@ -414,6 +513,9 @@ bool parseJsonConfig(const std::string &jsonPath,
                         ": missing top-level 'yars' object");
       return false;
     }
+
+    if (document["yars"].contains("simulator"))
+      checkSimulator(document["yars"]["simulator"]);
 
     emitElement("rosiml", document["yars"], root);
     return true;
