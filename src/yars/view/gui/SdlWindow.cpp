@@ -83,10 +83,6 @@ SdlWindow::SdlWindow(int index)
   _data = Data::instance()->current()->screens()->screen(index);
   _camData = Data::instance()->current()->screens()->screen(index)->camera();
   _mousePressed = false;
-  _shiftPressed = false;
-  _ctrlPressed = false;
-  _altPressed = false;
-  _metaPressed = false;
   _textOverlay = NULL;
   _followableObject = NULL;
   _moved = false;
@@ -314,53 +310,31 @@ void SdlWindow::handleEvent(SDL_Event &event)
     cout << "multi gesture" << endl;
     break;
   case SDL_KEYDOWN:
-    switch (event.key.keysym.sym)
+    if (event.key.keysym.sym == SDLK_ESCAPE)
     {
-    case SDLK_ESCAPE:
       // Escape: quit the simulation (same as the window close button).
       __YARS_SET_EXIT(true);
-      _closed = true;
-      break;
-    case SDLK_LSHIFT:
-    case SDLK_RSHIFT:
-      _shiftPressed = true;
-      break;
-    case SDLK_RCTRL:
-    case SDLK_LCTRL:
-      _ctrlPressed = true;
-      break;
-    case SDLK_RALT:
-    case SDLK_LALT:
-      _altPressed = true;
-      break;
-    case SDLK_LGUI:
-      _metaPressed = true;
-      break;
-    default:
+      __hide();
       break;
     }
     __processKeyEvent(event.key.keysym.sym, event.key.keysym.mod);
-    break;
-  case SDL_KEYUP:
-    _shiftPressed = false;
-    _ctrlPressed = false;
-    _altPressed = false;
-    _metaPressed = false;
     break;
 
   case SDL_MOUSEMOTION:
     if (_mousePressed)
     {
-      if (_metaPressed && !_altPressed)
+      const bool alt = (SDL_GetModState() & KMOD_ALT) != 0;
+      const bool meta = (SDL_GetModState() & KMOD_GUI) != 0;
+      if (meta && !alt)
       {
         _cameraVelocity[0] += -event.motion.xrel * FACTOR;
         _cameraVelocity[2] += -event.motion.yrel * FACTOR;
       }
-      if (!_metaPressed && _altPressed)
+      if (!meta && alt)
       {
         _cameraVelocity[1] += event.motion.yrel * FACTOR;
       }
-      if (!_metaPressed && !_altPressed)
+      if (!meta && !alt)
       {
         _camAngularVelocity.x += event.motion.xrel * 10.0 * FACTOR;
         _camAngularVelocity.y += event.motion.yrel * 10.0 * FACTOR;
@@ -615,24 +589,6 @@ void SdlWindow::__setupSDL()
   __syncCameraEulerFromLookAt(_initialCameraPosition, _initialCameraLookAt);
   __applyCameraOrientation();
 
-  // Hook the "restore initial viewpoint" keyboard shortcut to a lambda
-  // that snaps this window's camera back to the XML state. With multiple
-  // windows the last registrant wins — fine in practice; the key event
-  // is single-target anyway.
-  KeyHandler::setRestoreViewpointCallback([this]() {
-    _cameraNode->setPosition(_initialCameraPosition);
-    __syncCameraEulerFromLookAt(_initialCameraPosition, _initialCameraLookAt);
-    __applyCameraOrientation();
-    _cameraVelocity     = Ogre::Vector3::ZERO;
-    _camAngularVelocity = P3D(0, 0, 0);
-    if (_windowConfiguration->useFollow)
-    {
-      // Drop out of follow so the user actually sees the reset state;
-      // otherwise the next frame's follow-mode update overrides it.
-      __toggleFollowing();
-    }
-  });
-
   const Ogre::Real aspectRatio = Ogre::Real(_windowConfiguration->geometry.width()) / Ogre::Real(_windowConfiguration->geometry.height());
   _camera->setAspectRatio(aspectRatio);
 
@@ -654,6 +610,21 @@ void SdlWindow::__setupSDL()
   _window->setActive(true);
   _window->setVisible(true);
   // glutSwapBuffers();
+}
+
+void SdlWindow::__restoreViewpoint()
+{
+  _cameraNode->setPosition(_initialCameraPosition);
+  __syncCameraEulerFromLookAt(_initialCameraPosition, _initialCameraLookAt);
+  __applyCameraOrientation();
+  _cameraVelocity     = Ogre::Vector3::ZERO;
+  _camAngularVelocity = P3D(0, 0, 0);
+  if (_windowConfiguration->useFollow)
+  {
+    // Drop out of follow so the user actually sees the reset state;
+    // otherwise the next frame's follow-mode update overrides it.
+    __toggleFollowing();
+  }
 }
 
 void SdlWindow::__syncCameraEulerFromLookAt(const Ogre::Vector3 &pos, const Ogre::Vector3 &lookAt)
@@ -851,7 +822,7 @@ void SdlWindow::quit()
 #endif // USE_CAPTURE_VIDEO
 }
 
-void SdlWindow::__processKeyEvent(char chr, int mod)
+void SdlWindow::__processKeyEvent(int key, int mod)
 {
   bool shift = (mod & KMOD_LSHIFT) || (mod & KMOD_RSHIFT);
 #ifdef __APPLE__
@@ -861,7 +832,7 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
 #endif // __APPLE__
   bool alt = (mod & KMOD_LALT) || (mod & KMOD_RALT);
 
-  switch (KeyHandler::instance()->handleKeyEvent(alt, cmd, shift, chr))
+  switch (KeyHandler::instance()->handleKeyEvent(alt, cmd, shift, key))
   {
   case YarsKeyFunction::Quit:
     // Ctrl-X: quit the simulation. The KeyHandler::exitSimulation() function
@@ -871,52 +842,29 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
     __hide();
     break;
   case YarsKeyFunction::PrintViewPoint:
-    ConsoleView::printViewpoint(_windowConfiguration->cameraPosition, _windowConfiguration->cameraLookAt);
+    __printViewpoint();
     break;
-    // #ifdef USE_CAPTURE_VIDEO
-    // case YarsKeyFunction::CaptureVideo:
-    // __toggleCaptureMovie();
-    // break;
-    // #endif // USE_CAPTURE_VIDEO
-    // case YarsKeyFunction::WriteFrames:
-    // __toggleWriteFrames();
-    // break;
-    // case YarsKeyFunction::VisualiseAxes:
-    // _windowConfiguration->visualiseAxes = !_windowConfiguration->visualiseAxes;
-    // break;
-    // case YarsKeyFunction::OpenNewWindow:
-    // __openNewWindow();
-    // break;
-    // case YarsKeyFunction::SetWindowTitle:
-    // __openWindowTitleDialog();
-    // break;
-    // case YarsKeyFunction::ShowWindowConfigurationDialog:
-    // __showDialog();
-    // break;
-    // case YarsKeyFunction::SetWindowSize:
-    // __setWindowSize();
-    // break;
-    // case YarsKeyFunction::OnScreenDisplay_FramesPerSecond:
-    // _windowConfiguration->osdFramePerSecond = !_windowConfiguration->osdFramePerSecond;
-    // break;
-    // case YarsKeyFunction::OnScreenDisplay_ElapsedTime:
-    // _windowConfiguration->osdElapsedTime = !_windowConfiguration->osdElapsedTime;
-    // break;
-    // case YarsKeyFunction::OnScreenDisplay:
-    // _windowConfiguration->onScreenDisplay = !_windowConfiguration->onScreenDisplay;
-    // break;
-    // case YarsKeyFunction::ToggleTextures:
-    // _windowConfiguration->useTextures = !_windowConfiguration->useTextures;
-    // break;
+  case YarsKeyFunction::RestoreViewpoint:
+    __restoreViewpoint();
+    break;
+  case YarsKeyFunction::OnScreenDisplay_FramesPerSecond:
+    _windowConfiguration->osdFramePerSecond = !_windowConfiguration->osdFramePerSecond;
+    __showText();
+    break;
+  case YarsKeyFunction::OnScreenDisplay_ElapsedTime:
+    _windowConfiguration->osdElapsedTime = !_windowConfiguration->osdElapsedTime;
+    __showText();
+    break;
+  case YarsKeyFunction::OnScreenDisplay:
+    _windowConfiguration->onScreenDisplay = !_windowConfiguration->onScreenDisplay;
+    __showText();
+    break;
   case YarsKeyFunction::ToggleFollowMode:
     __toggleFollowing();
     break;
   case YarsKeyFunction::CloseWindow:
     __hide();
     break;
-    // case YarsKeyFunction::ToggleTraces:
-    // _windowConfiguration->useTraces = !_windowConfiguration->useTraces;
-    // break;
   case YarsKeyFunction::PreviousFollowable:
     __previousFollowable();
     break;
@@ -932,8 +880,24 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
   }
 }
 
+void SdlWindow::__printViewpoint()
+{
+  if (Y_GET_DEBUG_LEVEL == YARS_FATAL)
+    return;
+  P3D position;
+  P3D lookAt;
+  const Ogre::Vector3 ogrePosition = _cameraNode->getPosition();
+  const Ogre::Vector3 ogreLookAt = ogrePosition + _camera->getRealDirection();
+  OGRE_TO_YARS(ogrePosition, position);
+  OGRE_TO_YARS(ogreLookAt, lookAt);
+  // In the way it is written in a scene.
+  cout << "\"camera\": {\"position\": {\"x\": " << position.x << ", \"y\": " << position.y << ", \"z\": " << position.z
+       << "}, \"lookAt\": {\"x\": " << lookAt.x << ", \"y\": " << lookAt.y << ", \"z\": " << lookAt.z << "}}" << endl;
+}
+
 void SdlWindow::__previousFollowable()
 {
+  CHECK_IF_THERE_ARE_FOLLOWABLES;
   _windowConfiguration->useFollow = true;
   int nr = Data::instance()->current()->screens()->followables()->size() - 1;
   _followableIndex--;
@@ -945,6 +909,7 @@ void SdlWindow::__previousFollowable()
 
 void SdlWindow::__nextFollowable()
 {
+  CHECK_IF_THERE_ARE_FOLLOWABLES;
   _windowConfiguration->useFollow = true;
   int nr = Data::instance()->current()->screens()->followables()->size();
   _followableIndex = (_followableIndex + 1) % nr;
@@ -979,18 +944,6 @@ void SdlWindow::__toggleFollowing()
   _followableObject = GET_FOLLOWABLE(_followableIndex);
   if (_windowConfiguration->useFollow)
     _cameraMan->follow(_followableObject);
-}
-
-// void SdlWindow::__openNewWindow()
-// {
-// notifyObservers(_m_newWindow);
-// }
-
-void SdlWindow::__toggleWriteFrames()
-{
-  _imgCaptureRunning = !_imgCaptureRunning;
-  if (_imgCaptureRunning)
-    __YARS_OPEN_FRAMES_DIRECTORY;
 }
 
 #ifdef USE_CAPTURE_VIDEO

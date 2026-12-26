@@ -63,52 +63,12 @@ KeyboardShortcuts::KeyboardShortcuts()
   _keys.push_back(&printKeyboardShortcuts);
   printKeyboardShortcuts.id                   = YarsKeyFunction::PrintKeyboardShortcuts;
 
-  toggleReloadOnReset.keyCode                 = __KEYBOARD_OPTIONS_RELOAD_ON_RESET_KEY;
-  toggleReloadOnReset.description             = __KEYBOARD_OPTIONS_RELOAD_ON_RESET_KEY_DESCRIPTION;
-  _keys.push_back(&toggleReloadOnReset);
-  toggleReloadOnReset.id                      = YarsKeyFunction::ToggleReloadOnReset;
-
-  captureVideo.keyCode                        = __KEYBOARD_OPTIONS_CAPTURE_VIDEO_KEY;
-  captureVideo.description                    = __KEYBOARD_OPTIONS_CAPTURE_VIDEO_KEY_DESCRIPTION;
-  captureVideo.id                             = YarsKeyFunction::CaptureVideo;
-  _keys.push_back(&captureVideo);
-
-  writeFrames.keyCode                         = __KEYBOARD_OPTIONS_WRITE_FRAMES_KEY;
-  writeFrames.description                     = __KEYBOARD_OPTIONS_WRITE_FRAMES_DESCRIPTION;
-  writeFrames.id                              = YarsKeyFunction::WriteFrames;;
-  _keys.push_back(&writeFrames);
-
-  visualiseAxes.keyCode                       = __KEYBOARD_OPTIONS_VISUALISE_AXES_KEY;
-  visualiseAxes.description                   = __KEYBOARD_OPTIONS_VISUALISE_AXES_DESCRIPTION;
-  visualiseAxes.id                            = YarsKeyFunction::VisualiseAxes;
-  _keys.push_back(&visualiseAxes);
-
-  openNewWindow.keyCode                       = __KEYBOARD_OPTIONS_OPEN_NEW_WINDOW_KEY;
-  openNewWindow.description                   = __KEYBOARD_OPTIONS_OPEN_NEW_WINDOW_DESCRIPTION;
-  openNewWindow.id                            = YarsKeyFunction::OpenNewWindow;
-  _keys.push_back(&openNewWindow);
-
 #ifdef USE_VISUALISATION
   closeWindow.keyCode                         = __KEYBOARD_OPTIONS_CLOSE_WINDOW_KEY;
   closeWindow.description                     = __KEYBOARD_OPTIONS_CLOSE_WINDOW_DESCRIPTION;
   closeWindow.id                              = YarsKeyFunction::CloseWindow;
   _keys.push_back(&closeWindow);
 #endif // USE_VISUALISATION
-
-  setWindowTitle.keyCode                      = __KEYBOARD_OPTIONS_SET_WINDOW_TITLE_KEY;
-  setWindowTitle.description                  = __KEYBOARD_OPTIONS_SET_WINDOW_TITLE_DESCRIPTION;
-  setWindowTitle.id                           = YarsKeyFunction::SetWindowTitle;
-  _keys.push_back(&setWindowTitle);
-
-  showWindowConfigurationDialog.keyCode       = __KEYBOARD_OPTIONS_SHOW_WINDOW_CONFIGURATION_DIALOG_KEY;
-  showWindowConfigurationDialog.description   = __KEYBOARD_OPTIONS_SHOW_WINDOW_CONFIGURATION_DIALOG_DESCRIPTION;
-  showWindowConfigurationDialog.id            = YarsKeyFunction::ShowWindowConfigurationDialog;
-  _keys.push_back(&showWindowConfigurationDialog);
-
-  setWindowSize.keyCode                       = __KEYBOARD_OPTIONS_SET_WINDOW_SIZE_KEY;
-  setWindowSize.description                   = __KEYBOARD_OPTIONS_SET_WINDOW_SIZE_DESCRIPTION;
-  setWindowSize.id                            = YarsKeyFunction::SetWindowSize;
-  _keys.push_back(&setWindowSize);
 
   onScreenDisplay_FramesPerSecond.keyCode     = __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_FRAMES_PER_SECOND_KEY;
   onScreenDisplay_FramesPerSecond.description = __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_FRAMES_PER_SECOND_DESCRIPTION;
@@ -125,11 +85,6 @@ KeyboardShortcuts::KeyboardShortcuts()
   onScreenDisplay.id                          = YarsKeyFunction::OnScreenDisplay;
   _keys.push_back(&onScreenDisplay);
 
-  toggleTextures.keyCode                      = __KEYBOARD_OPTIONS_TOGGLE_TEXTURES_KEY;
-  toggleTextures.description                  = __KEYBOARD_OPTIONS_TOGGLE_TEXTURES_DESCRIPTION;
-  toggleTextures.id                           = YarsKeyFunction::ToggleTextures;
-  _keys.push_back(&toggleTextures);
-
   printViewPoint.keyCode                      = __KEYBOARD_OPTIONS_PRINT_VIEW_POINT_KEY;
   printViewPoint.description                  = __KEYBOARD_OPTIONS_PRINT_VIEW_POINT_DESCRIPTION;
   printViewPoint.id                           = YarsKeyFunction::PrintViewPoint;
@@ -139,11 +94,6 @@ KeyboardShortcuts::KeyboardShortcuts()
   toggleFollowMode.description                = __KEYBOARD_OPTIONS_TOGGLE_FOLLOW_MODE_DESCRIPTION;
   toggleFollowMode.id                         = YarsKeyFunction::ToggleFollowMode;
   _keys.push_back(&toggleFollowMode);
-
-  toggleTraces.keyCode                        = __KEYBOARD_OPTIONS_TOGGLE_TRACES_KEY;
-  toggleTraces.description                    = __KEYBOARD_OPTIONS_TOGGLE_TRACES_DESCRIPTION;
-  toggleTraces.id                             = YarsKeyFunction::ToggleTraces;
-  _keys.push_back(&toggleTraces);
 
   previousFollowable.keyCode                  = __KEYBOARD_OPTIONS_PREVIOUS_FOLLOWABLE_KEY;
   previousFollowable.description              = __KEYBOARD_OPTIONS_PREVIOUS_FOLLOWABLE_DESCRIPTION;
@@ -164,11 +114,6 @@ KeyboardShortcuts::KeyboardShortcuts()
   nextFollowMode.description                  = __KEYBOARD_OPTIONS_NEXT_FOLLOW_MODE_DESCRIPTION;
   nextFollowMode.id                           = YarsKeyFunction::NextFollowMode;
   _keys.push_back(&nextFollowMode);
-
-  shootBox.keyCode                            = __KEYBOARD_OPTIONS_SHOOT_BOX_KEY;
-  shootBox.description                        = __KEYBOARD_OPTIONS_SHOOT_BOX_DESCRIPTION;
-  shootBox.id                                 = YarsKeyFunction::ShootBox;
-  _keys.push_back(&shootBox);
 
 }
 
@@ -193,8 +138,12 @@ void KeyboardShortcuts::toString(string *s)
 }
 
 
-KeyboardShortcut* KeyboardShortcuts::get(bool alt, bool ctrl, bool shift, char c)
+KeyboardShortcut* KeyboardShortcuts::get(bool alt, bool ctrl, bool shift, int c)
 {
+  // Arrow keys and the like have large numbers. Cut to a character, they would
+  // be letters: arrow up an R.
+  if(c < 0 || c > 127) return NULL;
+
   for(std::vector<KeyboardShortcut*>::iterator i = _keys.begin(); i != _keys.end(); i++)
   {
     bool a = ((*i)->alt          == alt);

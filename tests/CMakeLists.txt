@@ -23,6 +23,7 @@ add_executable(
   unit/test_data_binding.cpp
   unit/test_solver_iterations.cpp
   unit/test_pid.cpp
+  unit/test_keyboard_shortcuts.cpp
   integration/test_simulation.cpp
 )
 

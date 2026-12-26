@@ -14,7 +14,6 @@ namespace YarsKeyFunction
   enum Keys
   {
     NoKeyFound                      = -1,
-    CaptureVideo                    = 0,
     DecreaseSimSpeed                = 1,
     IncreaseSimSpeed                = 2,
     NextFollowMode                  = 3,
@@ -22,7 +21,6 @@ namespace YarsKeyFunction
     OnScreenDisplay                 = 5,
     OnScreenDisplay_ElapsedTime     = 6,
     OnScreenDisplay_FramesPerSecond = 7,
-    OpenNewWindow                   = 8,
     CloseWindow                     = 9,
     Pause                           = 10,
     PreviousFollowMode              = 11,
@@ -35,18 +33,9 @@ namespace YarsKeyFunction
     Reset                           = 18,
     ResetSimSpeed                   = 19,
     RestoreViewpoint                = 20,
-    SetWindowSize                   = 21,
-    SetWindowTitle                  = 22,
-    ShowWindowConfigurationDialog   = 23,
     SingleStep                      = 24,
     ToggleFollowMode                = 25,
-    ToggleReloadOnReset             = 26,
     ToggleSyncedGui                 = 27,
-    ToggleTextures                  = 28,
-    ToggleTraces                    = 29,
-    VisualiseAxes                   = 30,
-    WriteFrames                     = 31,
-    ShootBox                        = 32
   };
 }
 
@@ -56,7 +45,7 @@ class KeyboardShortcuts
     KeyboardShortcuts();
 
     void process();
-    KeyboardShortcut* get(bool alt, bool ctrl, bool shift, char c);
+    KeyboardShortcut* get(bool alt, bool ctrl, bool shift, int c);
 
     KeyboardShortcut quit;
     KeyboardShortcut reset;
@@ -68,29 +57,18 @@ class KeyboardShortcuts
     KeyboardShortcut decreaseSimSpeed;
     KeyboardShortcut increaseSimSpeed;
     KeyboardShortcut resetSimSpeed;
-    KeyboardShortcut toggleReloadOnReset;
     KeyboardShortcut printKeyboardShortcuts;
-    KeyboardShortcut captureVideo;
 
-    KeyboardShortcut writeFrames;
-    KeyboardShortcut visualiseAxes;
-    KeyboardShortcut openNewWindow;
     KeyboardShortcut closeWindow;
-    KeyboardShortcut setWindowTitle;
-    KeyboardShortcut showWindowConfigurationDialog;
-    KeyboardShortcut setWindowSize;
     KeyboardShortcut onScreenDisplay_FramesPerSecond;
     KeyboardShortcut onScreenDisplay_ElapsedTime;
     KeyboardShortcut onScreenDisplay;
-    KeyboardShortcut toggleTextures;
     KeyboardShortcut printViewPoint;
     KeyboardShortcut toggleFollowMode;
-    KeyboardShortcut toggleTraces;
     KeyboardShortcut previousFollowable;
     KeyboardShortcut nextFollowable;
     KeyboardShortcut previousFollowMode;
     KeyboardShortcut nextFollowMode;
-    KeyboardShortcut shootBox;
 
     void toString(string *s);
 

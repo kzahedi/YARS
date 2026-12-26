@@ -2,7 +2,7 @@
 
 #include <yars/configuration/YarsConfiguration.h>
 
-#include <functional>
+#include <iostream>
 
 KeyHandler *KeyHandler::_me = NULL;
 KeyboardShortcuts *KeyHandler::_keyboardShortcuts = NULL;
@@ -39,20 +39,16 @@ void KeyHandler::registerKeyboardShortcuts()
   _keyboardShortcuts->pause.function = &togglePause;
   _keyboardShortcuts->quit.function = &exitSimulation;
   _keyboardShortcuts->reset.function = &reinitAndResetSimulation;
-  _keyboardShortcuts->toggleReloadOnReset.function = &toggleReloadOnReset;
   _keyboardShortcuts->realtime.function = &toggleRealtimeMode;
   _keyboardShortcuts->singleStep.function = &activateSingleStep;
   _keyboardShortcuts->decreaseSimSpeed.function = &decreaseSimSpeed;
   _keyboardShortcuts->increaseSimSpeed.function = &increaseSimSpeed;
   _keyboardShortcuts->resetSimSpeed.function = &resetSimSpeed;
-  _keyboardShortcuts->restoreViewpoint.function = &restoreInitialViewpoint;
-  _keyboardShortcuts->openNewWindow.function = &openNewWindow;
   _keyboardShortcuts->printTime.function = &togglePrintTime;
-  _keyboardShortcuts->captureVideo.function = &toggleCaptureVideo;
-  _keyboardShortcuts->writeFrames.function = &toggleCaptureFrames;
+  _keyboardShortcuts->printKeyboardShortcuts.function = &printKeyCommands;
 }
 
-int KeyHandler::handleKeyEvent(bool alt, bool ctrl, bool shift, char c)
+int KeyHandler::handleKeyEvent(bool alt, bool ctrl, bool shift, int c)
 {
   KeyboardShortcut *key = _keyboardShortcuts->get(alt, ctrl, shift, c);
   if (key == NULL)
@@ -115,31 +111,11 @@ void KeyHandler::increaseSimSpeed()
   __YARS_SET_REAL_TIME_FACTOR(__YARS_GET_REAL_TIME_FACTOR * 0.5);
 }
 
-namespace { std::function<void()> g_restoreViewpointCallback; }
-
-void KeyHandler::setRestoreViewpointCallback(std::function<void()> fn)
+void KeyHandler::printKeyCommands()
 {
-  g_restoreViewpointCallback = std::move(fn);
-}
-
-void KeyHandler::restoreInitialViewpoint()
-{
-  if (g_restoreViewpointCallback) g_restoreViewpointCallback();
-}
-
-void KeyHandler::toggleDrawMode()
-{
-  // No-op (see restoreInitialViewpoint).
-}
-
-void KeyHandler::toggleCaptureVideo()
-{
-  // No-op (see restoreInitialViewpoint).
-}
-
-void KeyHandler::toggleCaptureFrames()
-{
-  // No-op (see restoreInitialViewpoint).
+  string s;
+  _keyboardShortcuts->toString(&s);
+  cout << s << endl;
 }
 
 void KeyHandler::togglePrintTime()
@@ -155,16 +131,6 @@ void KeyHandler::togglePause()
   __toggle(&b);
   __YARS_SET_USE_PAUSE(b);
   __YARS_SET_USE_SINGLE_STEP(false); // will be activated by user
-}
-
-void KeyHandler::toggleReloadOnReset()
-{
-  // No-op (see restoreInitialViewpoint).
-}
-
-void KeyHandler::openNewWindow()
-{
-  // No-op (see restoreInitialViewpoint).
 }
 
 void KeyHandler::toggleSyncedGui()

@@ -70,6 +70,7 @@ class ProgramOptions
     ConfigurationContainer   *_cc;
 
     CLI::App _app;
+    std::string _oldKey; // read and not used
     KeyboardShortcuts *_keyboardShortcuts;
     ProgramOptionsConfiguration *_configuration;
 

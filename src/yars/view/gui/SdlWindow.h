@@ -62,9 +62,9 @@ private:
     void __fitText();
     void __showText();
     void __prepareFont(const std::string &fname);
-    void __processKeyEvent(char, int);
-    void __toggleWriteFrames();
-    // void __openNewWindow();
+    void __processKeyEvent(int key, int mod);
+    void __printViewpoint();
+    void __restoreViewpoint();
     // The time that the camera may move now, in steps of the simulation.
     double __stepsSinceLastMove();
     // Moves the camera freely, way in its own directions.
@@ -120,10 +120,6 @@ private:
     WindowConfiguration *_windowConfiguration;
     CameraMan *_cameraMan;
     bool _mousePressed;
-    bool _shiftPressed;
-    bool _ctrlPressed;
-    bool _altPressed;
-    bool _metaPressed;
     bool _imgCaptureRunning;
     int _imgCaptureFrameIndex;
     int _fps;

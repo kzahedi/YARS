@@ -5,7 +5,6 @@
 
 #include <vector>
 #include <map>
-#include <functional>
 
 #define YARS_KEY_CODE_OFFSET_SHIFT 1000
 #define YARS_KEY_CODE_OFFSET_CTRL  2000
@@ -26,18 +25,12 @@ class KeyHandler
 
     static KeyHandler*  instance();
     static void         registerKeyboardShortcuts();
-    static int          handleKeyEvent(bool alt, bool ctrl, bool shift, char c);
-
-    // Lets SdlWindow (or whoever owns the camera) register a function that
-    // snaps the camera back to its XML-defined starting position+lookAt.
-    // Replaces the Observer hookup that was removed earlier in the
-    // refactor. With multiple windows the last registrant wins — fine for
-    // now since the keyboard event is single-target anyway.
-    static void         setRestoreViewpointCallback(std::function<void()> fn);
+    // Calls what belongs to the key and returns its id. What concerns only one
+    // window has no function here, the window does it when it gets the id.
+    static int          handleKeyEvent(bool alt, bool ctrl, bool shift, int c);
 
     // events
     static void         printKeyCommands();
-    static void         toggleReloadOnReset();
     static void         togglePrintoutFPS();
     static void         togglePause();
     static void         reinitAndResetSimulation();
@@ -47,13 +40,8 @@ class KeyHandler
     static void         resetSimSpeed();
     static void         decreaseSimSpeed();
     static void         increaseSimSpeed();
-    static void         restoreInitialViewpoint();
-    static void         toggleDrawMode();
     static void         togglePrintTime();
     static void         toggleSyncedGui();
-    static void         openNewWindow();
-    static void         toggleCaptureVideo();
-    static void         toggleCaptureFrames();
 
   protected:
     KeyHandler();
