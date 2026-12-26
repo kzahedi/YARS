@@ -96,6 +96,8 @@ SdlWindow::SdlWindow(int index)
   string framesDir = __YARS_GET_FRAMES_DIRECTORY;
   _imgCaptureRunning = (framesDir.length() > 0);
   _imgCaptureFrameIndex = 0;
+  _firstCapture = true;
+  _lastCaptureStep = 0;
   if (_imgCaptureRunning)
     std::filesystem::create_directories(framesDir);
   _followableIndex = 0;
@@ -131,6 +133,7 @@ SdlWindow::SdlWindow(int index)
 
 #ifdef USE_CAPTURE_VIDEO
   _captureRunning = false;
+  _captureWanted = false;
   _videoCapture = NULL;
 #endif // USE_CAPTURE_VIDEO
 }
@@ -263,6 +266,11 @@ void SdlWindow::step()
     return;
 
 #ifdef USE_CAPTURE_VIDEO
+  if (_captureWanted && !_captureRunning)
+    __initMovie();
+  else if (!_captureWanted && _captureRunning)
+    __closeMovie();
+
   if (_captureRunning || _imgCaptureRunning)
 #else  // USE_CAPTURE_VIDEO
   if (_imgCaptureRunning)
@@ -300,9 +308,8 @@ void SdlWindow::step()
 
   __osd();
 
-  // Capture BEFORE swap so writeContentsToFile reads the rendered backbuffer
-  if (_imgCaptureRunning && _visible)
-    __captureImageFrame();
+  // Capture BEFORE swap, afterwards the backbuffer holds an older picture
+  __capture();
 
   // Swap SDL buffers
 #ifdef __APPLE__
@@ -958,50 +965,48 @@ void SdlWindow::__toggleFollowing()
 #ifdef USE_CAPTURE_VIDEO
 void SdlWindow::__toggleCaptureMovie()
 {
-  _captureRunning = !_captureRunning;
-  if (_captureRunning)
-  {
-    __initMovie();
-  }
-  else
-  {
-    __closeMovie();
-  }
+  _captureWanted = !_captureWanted;
 }
 #endif // USE_CAPTURE_VIDEO
 
 #ifdef USE_CAPTURE_VIDEO
+// After this time, a video goes on in a new file.
+static const unsigned long SECONDS_PER_MOVIE = 6000;
+
 void SdlWindow::__initMovie()
 {
-  _windowConfiguration->getNextCaptureName();
-  std::stringstream oss;
-  __YARS_OPEN_CAPTURE_DIRECTORY;
-  _captureStep = __YARS_GET_SIMULATOR_FREQUENCY / __YARS_GET_CAPTURE_FRAME_RATE;
-  _capturedTenMinutes = 6000 * __YARS_GET_CAPTURE_FRAME_RATE;
-  // _capturedTenMinutes = 20 * __YARS_GET_CAPTURE_FRAME_RATE;
-  uint width = _viewport->getActualWidth();
-  uint height = _viewport->getActualHeight();
-  oss << __YARS_GET_CAPTURE_DIRECTORY << "/" << _windowConfiguration->captureName;
-  string filename = oss.str();
-
-  _captureRunning = true;
-  _capturingOffset = __YARS_GET_STEP;
-  _frameIndex = 0;
-
-  if (_videoCapture != NULL)
+  // There cannot be more pictures than steps of the physics.
+  _captureFrameRate = __YARS_GET_CAPTURE_FRAME_RATE;
+  if (_captureFrameRate <= 0 || _captureFrameRate > __YARS_GET_SIMULATOR_FREQUENCY)
   {
-    delete _videoCapture;
+    _captureFrameRate = __YARS_GET_SIMULATOR_FREQUENCY;
+    Y_WARN(" Video with %d pictures per second, one for each step of the physics.", _captureFrameRate);
   }
+  _captureStart = __YARS_GET_CONTINUOUS_STEP;
+  _frameIndex = 0;
+  _firstCapture = true;
+
+  // Not the size of the viewport: on some screens it has more pixels than were asked for.
+  int width = 0;
+  int height = 0;
+  SDL_GetWindowSize(_sdlWindow, &width, &height);
+
+  _windowConfiguration->getNextCaptureName();
+  const std::filesystem::path directory = __YARS_GET_CAPTURE_DIRECTORY;
+  std::error_code error; // the video itself says that it cannot be written
+  std::filesystem::create_directories(directory, error);
+
   _videoCapture = new VideoCapture();
-  _videoCapture->init(width, height, __YARS_GET_CAPTURE_FRAME_RATE, 400, filename);
+  _captureRunning = true;
+  if (!_videoCapture->init(width, height, _captureFrameRate, (directory / _windowConfiguration->captureName).string()))
+  {
+    _captureWanted = false; // the simulation goes on without it
+    __closeMovie();
+  }
 }
 
 void SdlWindow::__closeMovie()
 {
-  stringstream oss;
-  oss << "render texture " << _index;
-  if (Ogre::TextureManager::getSingleton().resourceExists(oss.str()))
-    Ogre::TextureManager::getSingleton().remove(oss.str());
   _captureRunning = false;
   _videoCapture->finish();
   delete _videoCapture;
@@ -1010,65 +1015,101 @@ void SdlWindow::__closeMovie()
 
 void SdlWindow::__captureMovieFrame()
 {
-  if (__YARS_GET_STEP % _captureStep != 0)
+  // The picture is due at the first step that is not before its time, so that
+  // the video is as fast as the simulation for every frame rate.
+  const unsigned long steps = __YARS_GET_CONTINUOUS_STEP - _captureStart;
+  if (steps * _captureFrameRate < _frameIndex * __YARS_GET_SIMULATOR_FREQUENCY)
     return;
-  if (__YARS_GET_USE_PAUSE)
-    return;
-  if (_frameIndex > 0 && _frameIndex % _capturedTenMinutes == 0)
+
+  if (_frameIndex == SECONDS_PER_MOVIE * _captureFrameRate)
   {
     __closeMovie();
     __initMovie();
+    if (!_captureRunning)
+      return;
   }
+
+  ConsoleView::printCapturingInformation(_frameIndex + 1);
+
+  // Capture directly from the main render window. For the order of the bytes
+  // see VideoCapture::addFrame.
   uint width  = _viewport->getActualWidth();
   uint height = _viewport->getActualHeight();
-
-  ConsoleView::printCapturingInformation(_frameIndex);
-
-  // Capture directly from the main render window.
-  // PF_R8G8B8A8 on little-endian ARM macOS stores bytes as [A, B, G, R]
-  // (Ogre packs 0xRRGGBBAA little-endian). Tell ffmpeg AV_PIX_FMT_ABGR.
   std::vector<uint8_t> buf(width * height * 4);
   Ogre::PixelBox pixelBox(width, height, 1, Ogre::PF_R8G8B8A8, buf.data());
-  _window->copyContentsToMemory(Ogre::Box(0, 0, width, height), pixelBox, Ogre::RenderTarget::FB_AUTO);
+  bool added = false;
+  try
+  {
+    _window->copyContentsToMemory(Ogre::Box(0, 0, width, height), pixelBox, Ogre::RenderTarget::FB_AUTO);
+    added = _videoCapture->addFrame(buf.data(), width, height);
+  }
+  catch (const std::exception &e)
+  {
+    std::cerr << "VIDEO CAPTURE ERROR: " << e.what() << std::endl;
+  }
 
-  _videoCapture->addFrame(buf.data());
+  if (!added)
+  {
+    _captureWanted = false; // the simulation goes on without it
+    __closeMovie();
+    return;
+  }
 
   _frameIndex++;
 }
 
 #endif // USE_CAPTURE_VIDEO
 
-void SdlWindow::__initRenderFrame()
+void SdlWindow::__capture()
 {
-  stringstream oss;
-  oss << "render texture " << _index;
-  if (!Ogre::TextureManager::getSingleton().resourceExists(oss.str()))
+  bool movie = false;
+#ifdef USE_CAPTURE_VIDEO
+  movie = _captureRunning && _captureWanted; // it may have ended while the picture was drawn
+#endif // USE_CAPTURE_VIDEO
+  if (!_visible || !(movie || _imgCaptureRunning))
+    return;
+
+  // One picture for each step, also when the simulation is paused.
+  const unsigned long step = __YARS_GET_CONTINUOUS_STEP;
+  if (step == _lastCaptureStep)
+    return;
+  _lastCaptureStep = step;
+
+  if (_firstCapture)
+    __drawAgain();
+  _firstCapture = false;
+
+  if (_imgCaptureRunning)
+    __captureImageFrame();
+#ifdef USE_CAPTURE_VIDEO
+  if (movie)
+    __captureMovieFrame();
+#endif // USE_CAPTURE_VIDEO
+}
+
+// The first attempt to draw a scene ends with an exception as long as Ogre has
+// not made all shaders, and only the background is seen. Besides, a recording
+// can start while the physics moves the bodies. Here, it waits.
+void SdlWindow::__drawAgain()
+{
+  _ogreHandler->step(nullptr); // also gets the poses
+  for (int i = 0; i < 10; i++)
   {
-    _renderTexture = Ogre::TextureManager::getSingleton().createManual(oss.str(),
-                                                                       Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME,
-                                                                       Ogre::TEX_TYPE_2D,
-                                                                       _viewport->getActualWidth(),
-                                                                       _viewport->getActualHeight(),
-                                                                       0,
-                                                                       Ogre::PF_B8G8R8A8,
-                                                                       Ogre::TU_RENDERTARGET);
-
-    _pRenderTex = _renderTexture->getBuffer()->getRenderTarget();
-    _pRenderTex->addViewport(_camera);
-
-    Ogre::Viewport *vp = _pRenderTex->getViewport(0);
-    vp->setClearEveryFrame(true);
-    vp->setBackgroundColour(Ogre::ColourValue::Black);
-    vp->setOverlaysEnabled(true);
-    // Must use RTSS scheme to get shader-generated techniques (GL3+ core profile)
-    vp->setMaterialScheme(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
+    try
+    {
+      _ogreHandler->root()->renderOneFrame();
+      return;
+    }
+    catch (const std::exception &)
+    {
+    }
   }
 }
 
 void SdlWindow::__captureImageFrame()
 {
-  ConsoleView::printCapturingInformation(_imgCaptureFrameIndex);
   _imgCaptureFrameIndex++;
+  ConsoleView::printCapturingInformation(_imgCaptureFrameIndex);
   stringstream oss;
   string framesDir = __YARS_GET_FRAMES_DIRECTORY;
   oss << framesDir << "/frame_" << setfill('0') << setw(8)
@@ -1081,14 +1122,9 @@ void SdlWindow::__captureImageFrame()
   }
 }
 
+// step() saves the pictures. After it, the backbuffer holds an older one.
 void SdlWindow::captureVideo()
 {
-#ifdef USE_CAPTURE_VIDEO
-  if (_captureRunning)
-    __captureMovieFrame();
-#endif // USE_CAPTURE_VIDEO
-  if (_imgCaptureRunning)
-    __captureImageFrame();
 }
 
 #ifdef USE_CAPTURE_VIDEO
@@ -1175,14 +1211,12 @@ void SdlWindow::toggleShadows()
 #ifdef USE_CAPTURE_VIDEO
 void SdlWindow::startCaptureVideo()
 {
-  _captureRunning = true;
-  __initMovie();
+  _captureWanted = true;
 }
 
 void SdlWindow::stopCaptureVideo()
 {
-  _captureRunning = false;
-  __closeMovie();
+  _captureWanted = false;
 }
 #endif // USE_CAPTURE_VIDEO
 
@@ -1234,9 +1268,6 @@ bool SdlWindow::closed()
 
 void SdlWindow::close()
 {
-  _pRenderTex = NULL; // might have to be removed from ogre first
-  // &_renderTexture = NULL; // might have to removed from ogre first
-
   _window = NULL;       // might have to be removed from ogre first
   _camera = NULL;       // might have to be removed from ogre first
   _viewport = NULL;     // might have to be removed from ogre first

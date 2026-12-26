@@ -1,288 +1,180 @@
 #include "VideoCapture.h"
 
-// this file was copied from
-// https://stackoverflow.com/questions/46444474/c-ffmpeg-create-mp4-file?utm_medium=organic&utm_source=google_rich_qa&utm_campaign=google_rich_qa
-
-#include <yars/configuration/YarsConfiguration.h>
-
-#define VIDEO_TMP_FILE "/tmp/tmp.h264"
+// Must compile with FFmpeg 4.4 (Ubuntu 22.04) and with the current one.
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/opt.h>
+#include <libswscale/swscale.h>
+}
 
 #include <iostream>
-#include <string>
-#include <stdio.h>
 
 using namespace std;
 
-void VideoCapture::init(int width, int height, int fpsrate, int bitrate, string fn) {
-
-  fps      = fpsrate;
-  filename = fn;
-
-  int err;
-
-  if (!(oformat = av_guess_format(NULL, VIDEO_TMP_FILE, NULL))) {
-    cout << "Failed to define output format" << endl;
-    exit(-1);
-  }
-
-  if ((err = avformat_alloc_output_context2(&ofctx, oformat, NULL, VIDEO_TMP_FILE) < 0)) {
-    cout << "Failed to allocate output context" << endl;
-    exit(-1);
-  }
-
-  if (!(codec = avcodec_find_encoder(oformat->video_codec))) {
-    cout << "Failed to find encoder" << endl;
-    exit(-1);
-  }
-
-  if (!(videoStream = avformat_new_stream(ofctx, codec))) {
-    cout << "Failed to create new stream" << endl;
-    __free();
-    exit(-1);
-  }
-
-  if (!(cctx = avcodec_alloc_context3(codec))) {
-    cout << "Failed to allocate codec context" << endl;
-    __free();
-    exit(-1);
-  }
-
-  videoStream->codecpar->codec_id = oformat->video_codec;
-  videoStream->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
-  videoStream->codecpar->width = width;
-  videoStream->codecpar->height = height;
-  videoStream->codecpar->format = AV_PIX_FMT_YUV420P;
-  videoStream->codecpar->bit_rate = bitrate * 1000;
-  videoStream->time_base = (AVRational){ 1, __YARS_GET_CAPTURE_FRAME_RATE };
-
-  avcodec_parameters_to_context(cctx, videoStream->codecpar);
-  cctx->time_base = (AVRational){ 1, __YARS_GET_CAPTURE_FRAME_RATE };
-  cctx->max_b_frames = 2;
-  cctx->gop_size = 12;
-  if (videoStream->codecpar->codec_id == AV_CODEC_ID_H264) {
-    av_opt_set(cctx, "preset", "ultrafast", 0);
-  }
-  av_opt_set(cctx->priv_data, "crf", "1", 0);
-
-  if (ofctx->oformat->flags & AVFMT_GLOBALHEADER) {
-    cctx->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-  }
-  avcodec_parameters_from_context(videoStream->codecpar, cctx);
-
-  if ((err = avcodec_open2(cctx, codec, NULL)) < 0) {
-    cout << "Failed to open codec" << endl;
-    __free();
-    exit(-1);
-  }
-
-  if (!(oformat->flags & AVFMT_NOFILE)) {
-    if ((err = avio_open(&ofctx->pb, VIDEO_TMP_FILE, AVIO_FLAG_WRITE)) < 0) {
-      cout << "Failed to open file" << endl;
-      __free();
-      exit(-1);
-    }
-  }
-
-  if ((err = avformat_write_header(ofctx, NULL)) < 0) {
-    cout << "Failed to write header" << endl;
-    __free();
-    exit(-1);
-  }
-
-  av_dump_format(ofctx, 0, VIDEO_TMP_FILE, 1);
-}
-
-void VideoCapture::addFrame(uint8_t *data) {
-  int err;
-  if (!videoFrame) {
-
-    videoFrame = av_frame_alloc();
-    videoFrame->format = AV_PIX_FMT_YUV420P;
-    videoFrame->width = cctx->width;
-    videoFrame->height = cctx->height;
-
-    if ((err = av_frame_get_buffer(videoFrame, 32)) < 0) {
-      cout << "Failed to allocate picture" << endl;
-      exit(-1);
-    }
-  }
-
-  if (!swsCtx) {
-    // Ogre's PF_R8G8B8A8 on little-endian ARM macOS stores the 32-bit value
-    // 0xRRGGBBAA in memory as bytes [A, B, G, R] = AV_PIX_FMT_ABGR in ffmpeg.
-    swsCtx = sws_getContext(cctx->width, cctx->height, AV_PIX_FMT_ABGR, cctx->width, cctx->height, AV_PIX_FMT_YUV420P, SWS_BICUBIC, 0, 0, 0);
-  }
-
-  int inLinesize[1] = { 4 * cctx->width };
-
-  // From RGB to YUV
-  sws_scale(swsCtx, (const uint8_t * const *)&data, inLinesize, 0, cctx->height, videoFrame->data, videoFrame->linesize);
-
-  videoFrame->pts = frameCounter++;
-
-  if ((err = avcodec_send_frame(cctx, videoFrame)) < 0) {
-    cout << "Failed to send frame" << endl;
-    exit(-1);
-  }
-
-  AVPacket *pkt = av_packet_alloc();
-  if (!pkt) {
-    cout << "Failed to allocate packet" << endl;
-    exit(-1);
-  }
-
-  if (avcodec_receive_packet(cctx, pkt) == 0) {
-    pkt->flags |= AV_PKT_FLAG_KEY;
-    av_interleaved_write_frame(ofctx, pkt);
-  }
-  av_packet_free(&pkt);
-}
-
-void VideoCapture::finish() {
-  //DELAYED FRAMES
-  AVPacket *pkt = av_packet_alloc();
-  if (!pkt) {
-    cout << "Failed to allocate packet" << endl;
-    exit(-1);
-  }
-
-  for (;;) {
-    avcodec_send_frame(cctx, NULL);
-    if (avcodec_receive_packet(cctx, pkt) == 0) {
-      av_interleaved_write_frame(ofctx, pkt);
-      av_packet_unref(pkt);
-    }
-    else {
-      break;
-    }
-  }
-  av_packet_free(&pkt);
-
-  av_write_trailer(ofctx);
-  if (!(oformat->flags & AVFMT_NOFILE)) {
-    int err = avio_close(ofctx->pb);
-    if (err < 0) {
-      cout << "Failed to close file" << endl;
-    }
-  }
-
-  __free();
-  __remux();
-  remove(VIDEO_TMP_FILE);
-
-}
-
-void VideoCapture::__free() {
-  if (videoFrame) {
-    av_frame_free(&videoFrame);
-  }
-  if (cctx) {
-    avcodec_free_context(&cctx);
-  }
-  if (ofctx) {
-    avformat_free_context(ofctx);
-  }
-  if (swsCtx) {
-    sws_freeContext(swsCtx);
-  }
-  videoFrame = NULL;
-  cctx       = NULL;
-  ofctx      = NULL;
-  swsCtx     = NULL;
-
-}
-
-void VideoCapture::__remux() {
-  AVFormatContext *ifmt_ctx = NULL, *ofmt_ctx = NULL;
-  int err;
-  char errbuf[AV_ERROR_MAX_STRING_SIZE];
-
-  if ((err = avformat_open_input(&ifmt_ctx, VIDEO_TMP_FILE, 0, 0)) < 0) {
-    av_strerror(err, errbuf, sizeof(errbuf));
-    cout << "Failed to open input file for remuxing: " << errbuf << endl;
-    __end(ifmt_ctx, ofmt_ctx);
-    return;
-  }
-  if ((err = avformat_find_stream_info(ifmt_ctx, 0)) < 0) {
-    av_strerror(err, errbuf, sizeof(errbuf));
-    cout << "Failed to retrieve input stream information: " << errbuf << endl;
-    __end(ifmt_ctx, ofmt_ctx);
-    return;
-  }
-  if ((err = avformat_alloc_output_context2(&ofmt_ctx, NULL, NULL, filename.c_str())) < 0) {
-    av_strerror(err, errbuf, sizeof(errbuf));
-    cout << "Failed to allocate output context: " << errbuf << endl;
-    __end(ifmt_ctx, ofmt_ctx);
-    return;
-  }
-
-  AVStream *inVideoStream = ifmt_ctx->streams[0];
-  AVStream *outVideoStream = avformat_new_stream(ofmt_ctx, NULL);
-  if (!outVideoStream) {
-    cout << "Failed to allocate output video stream" << endl;
-    __end(ifmt_ctx, ofmt_ctx);
-    return;
-  }
-  outVideoStream->time_base = (AVRational){ 1, fps };
-  avcodec_parameters_copy(outVideoStream->codecpar, inVideoStream->codecpar);
-  outVideoStream->codecpar->codec_tag = 0;
-
-  if (!(ofmt_ctx->oformat->flags & AVFMT_NOFILE)) {
-    if ((err = avio_open(&ofmt_ctx->pb, filename.c_str(), AVIO_FLAG_WRITE)) < 0) {
-      av_strerror(err, errbuf, sizeof(errbuf));
-      cout << "Failed to open output file '" << filename << "': " << errbuf << endl;
-      __end(ifmt_ctx, ofmt_ctx);
-      return;
-    }
-  }
-
-  if ((err = avformat_write_header(ofmt_ctx, 0)) < 0) {
-    av_strerror(err, errbuf, sizeof(errbuf));
-    cout << "Failed to write header to output file: " << errbuf << endl;
-    __end(ifmt_ctx, ofmt_ctx);
-    return;
-  }
-
-  AVPacket *videoPkt = av_packet_alloc();
-  int ts = 0;
-  while (videoPkt && true) {
-    if ((err = av_read_frame(ifmt_ctx, videoPkt)) < 0) {
-      break;
-    }
-    videoPkt->stream_index = outVideoStream->index;
-    videoPkt->pts = ts;
-    videoPkt->dts = ts;
-    videoPkt->duration = av_rescale_q(videoPkt->duration, inVideoStream->time_base, outVideoStream->time_base);
-    ts += videoPkt->duration;
-    videoPkt->pos = -1;
-
-    if ((err = av_interleaved_write_frame(ofmt_ctx, videoPkt)) < 0) {
-      cout << "Failed to mux packet" << endl;
-      av_packet_unref(videoPkt);
-      break;
-    }
-    av_packet_unref(videoPkt);
-  }
-  av_packet_free(&videoPkt);
-
-  av_write_trailer(ofmt_ctx);
-
-  if (!(ofmt_ctx->oformat->flags & AVFMT_NOFILE)) {
-    avio_closep(&ofmt_ctx->pb);
-  }
-  avformat_free_context(ofmt_ctx);
-  avformat_close_input(&ifmt_ctx);
-}
-
-void VideoCapture::__end(AVFormatContext *ifmt_ctx, AVFormatContext *ofmt_ctx)
+VideoCapture::~VideoCapture()
 {
-  if (ifmt_ctx) {
-    avformat_close_input(&ifmt_ctx);
+  __free();
+}
+
+bool VideoCapture::init(int width, int height, int framesPerSecond, const string &filename)
+{
+  int err;
+  _filename = filename;
+
+  // H.264 with 4:2:0 only knows even sizes.
+  width  -= width % 2;
+  height -= height % 2;
+  if (width <= 0 || height <= 0 || framesPerSecond <= 0)
+    return __failed("size or frame rate is not possible");
+
+  if ((err = avformat_alloc_output_context2(&_format, NULL, NULL, filename.c_str())) < 0)
+    return __failed("unknown container", err);
+
+  const AVCodec *codec = avcodec_find_encoder(AV_CODEC_ID_H264);
+  if (!codec)
+    return __failed("FFmpeg has no encoder for H.264");
+
+  _stream  = avformat_new_stream(_format, NULL);
+  _encoder = avcodec_alloc_context3(codec);
+  _frame   = av_frame_alloc();
+  if (!_stream || !_encoder || !_frame)
+    return __failed("not enough memory");
+
+  _encoder->width        = width;
+  _encoder->height       = height;
+  _encoder->pix_fmt      = AV_PIX_FMT_YUV420P;
+  _encoder->time_base    = AVRational{1, framesPerSecond};
+  _encoder->framerate    = AVRational{framesPerSecond, 1};
+  _encoder->gop_size     = 12;
+  // The pictures are stored in the order in which they are shown, which every
+  // player and every cutting program understands.
+  _encoder->max_b_frames = 0;
+  // Only for encoders that do not know the constant quality (crf) below.
+  _encoder->bit_rate     = (int64_t)width * height * framesPerSecond / 5;
+  av_opt_set(_encoder->priv_data, "preset", "veryfast", 0);
+  av_opt_set(_encoder->priv_data, "crf", "1", 0);
+  if (_format->oformat->flags & AVFMT_GLOBALHEADER)
+    _encoder->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+
+  if ((err = avcodec_open2(_encoder, codec, NULL)) < 0)
+    return __failed("the encoder does not start", err);
+
+  // After opening, because only then the encoder has written its header.
+  if ((err = avcodec_parameters_from_context(_stream->codecpar, _encoder)) < 0)
+    return __failed("the encoder does not fit to the container", err);
+  _stream->time_base      = _encoder->time_base;
+  _stream->avg_frame_rate = _encoder->framerate;
+
+  _frame->format = _encoder->pix_fmt;
+  _frame->width  = width;
+  _frame->height = height;
+  if ((err = av_frame_get_buffer(_frame, 0)) < 0)
+    return __failed("not enough memory", err);
+
+  if (!(_format->oformat->flags & AVFMT_NOFILE) &&
+      (err = avio_open(&_format->pb, filename.c_str(), AVIO_FLAG_WRITE)) < 0)
+    return __failed("the file cannot be written", err);
+
+  if ((err = avformat_write_header(_format, NULL)) < 0)
+    return __failed("the file cannot be started", err);
+
+  _started = true;
+  return true;
+}
+
+bool VideoCapture::addFrame(const uint8_t *data, int width, int height)
+{
+  int err;
+  if (!_started)
+    return false;
+
+  // Ogre's PF_R8G8B8A8 is the number 0xRRGGBBAA. On a little-endian computer
+  // its bytes are A, B, G, R.
+  _scaler = sws_getCachedContext(_scaler, width, height, AV_PIX_FMT_ABGR,
+                                 _frame->width, _frame->height, AV_PIX_FMT_YUV420P,
+                                 SWS_BICUBIC, NULL, NULL, NULL);
+  if (!_scaler)
+    return __failed("the picture cannot be converted");
+
+  // The encoder may still hold the picture before.
+  if ((err = av_frame_make_writable(_frame)) < 0)
+    return __failed("not enough memory", err);
+
+  const uint8_t *const source[1] = {data};
+  const int lineSize[1]          = {4 * width};
+  sws_scale(_scaler, source, lineSize, 0, height, _frame->data, _frame->linesize);
+
+  _frame->pts = _frameIndex++;
+  return __encode(_frame);
+}
+
+bool VideoCapture::finish()
+{
+  bool good = _started;
+  if (_started)
+  {
+    int err;
+    good = __encode(NULL);
+    if ((err = av_write_trailer(_format)) < 0)
+      good = __failed("the end of the file cannot be written", err);
+    if (!(_format->oformat->flags & AVFMT_NOFILE) && (err = avio_closep(&_format->pb)) < 0)
+      good = __failed("the file cannot be closed", err);
   }
-  if (ofmt_ctx && !(ofmt_ctx->oformat->flags & AVFMT_NOFILE)) {
-    avio_closep(&ofmt_ctx->pb);
+  __free();
+  return good;
+}
+
+/** Without a frame: gets everything that is left. */
+bool VideoCapture::__encode(AVFrame *frame)
+{
+  int err;
+  if ((err = avcodec_send_frame(_encoder, frame)) < 0)
+    return __failed("the picture cannot be encoded", err);
+
+  AVPacket *packet = av_packet_alloc();
+  if (!packet)
+    return __failed("not enough memory");
+
+  while ((err = avcodec_receive_packet(_encoder, packet)) >= 0)
+  {
+    if (packet->duration == 0) // not set by older versions of FFmpeg
+      packet->duration = 1;
+    av_packet_rescale_ts(packet, _encoder->time_base, _stream->time_base);
+    packet->stream_index = _stream->index;
+    if ((err = av_interleaved_write_frame(_format, packet)) < 0)
+      break;
   }
-  if (ofmt_ctx) {
-    avformat_free_context(ofmt_ctx);
+  av_packet_free(&packet);
+
+  if (err != AVERROR(EAGAIN) && err != AVERROR_EOF)
+    return __failed("the picture cannot be written", err);
+  return true;
+}
+
+bool VideoCapture::__failed(const string &what, int error)
+{
+  cout << "Video " << _filename << ": " << what;
+  if (error < 0)
+  {
+    char text[AV_ERROR_MAX_STRING_SIZE] = "";
+    av_strerror(error, text, sizeof(text));
+    cout << " (" << text << ")";
   }
+  cout << endl;
+  return false;
+}
+
+void VideoCapture::__free()
+{
+  if (_format && _format->pb && !(_format->oformat->flags & AVFMT_NOFILE))
+    avio_closep(&_format->pb);
+  avformat_free_context(_format);
+  avcodec_free_context(&_encoder);
+  av_frame_free(&_frame);
+  sws_freeContext(_scaler);
+  _format  = nullptr;
+  _stream  = nullptr;
+  _scaler  = nullptr;
+  _started = false;
 }

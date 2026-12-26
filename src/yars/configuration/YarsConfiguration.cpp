@@ -272,6 +272,11 @@ void YarsConfiguration::__validateCaptureName()
   {
     name = DEFAULT_CAPTURE_NAME;
   }
+  // The ending decides about the container, and numbers are put before it.
+  if (fs::path(name).extension().empty())
+  {
+    name += fs::path(DEFAULT_CAPTURE_NAME).extension().string();
+  }
   setCaptureName(name);
 }
 

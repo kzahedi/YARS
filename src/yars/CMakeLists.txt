@@ -25,14 +25,6 @@ if(APPLE)
   target_link_libraries(${YARS_TARGET} objc)
 endif(APPLE)
 
-if(YARS_USE_CAPTURE_VIDEO)
-  find_package(PkgConfig REQUIRED)
-  pkg_check_modules(FFMPEG REQUIRED libavformat libavcodec libavutil libavfilter libswscale libavdevice libswresample)
-  target_include_directories(${YARS_TARGET} PRIVATE ${FFMPEG_INCLUDE_DIRS})
-  target_link_directories(${YARS_TARGET} PRIVATE ${FFMPEG_LIBRARY_DIRS})
-  target_link_libraries(${YARS_TARGET} ${FFMPEG_LIBRARIES})
-endif(YARS_USE_CAPTURE_VIDEO)
-
 if(YARS_USE_VISUALISATION)
 
   add_subdirectory(view)
