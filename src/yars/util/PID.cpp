@@ -1,5 +1,6 @@
 #include "PID.h"
 
+#include <cmath>
 #include <iostream>
 
 namespace yars {
@@ -65,6 +66,30 @@ double PID::update(double value, bool debug)
 
   if(debug) cout << _error << " " << _integral << " " << _derivative << " -> " << _currentValue << endl;
 
+  return _currentValue;
+}
+
+double PID::advance(double value, double steps)
+{
+  if(steps == 1.0) return update(value);
+
+  const int    n    = (int)ceil(steps);
+  const double part = (n > 0) ? steps / n : 0.0;
+  // A part of a step closes so much of the gap that all parts together close
+  // as much as the whole step.
+  const double p    = (_p >= 0.0 && _p <= 1.0) ? 1.0 - pow(1.0 - _p, part) : _p * part;
+
+  for(int i = 0; i < n; i++)
+  {
+    _lastError                  = _error;
+    _error                      = value - _currentValue;
+    _derivative                 = _error - _lastError;
+    _integral                  -= _errors[_currentErrorIndex];
+    _errors[_currentErrorIndex] = _error * part;
+    _integral                  += _errors[_currentErrorIndex];
+    _currentValue              += p * _error + _i * part * _integral + _d * _derivative;
+    _currentErrorIndex          = (_currentErrorIndex + 1) % _errors.size();
+  }
   return _currentValue;
 }
 

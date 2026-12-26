@@ -1,6 +1,9 @@
 #include "SdlWindow.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <iostream>
+#include <stdexcept>
 #include <unistd.h>
 
 #include <yars/configuration/data/Data.h>
@@ -77,23 +80,29 @@ SdlWindow::SdlWindow(int index)
       _added(false)
 {
   _index = index;
+  _sdlWindow = NULL;
+  _glContext = NULL;
   _windowConfiguration = new WindowConfiguration(index);
   _cameraMan = new CameraMan(_windowConfiguration);
   _data = Data::instance()->current()->screens()->screen(index);
   _camData = Data::instance()->current()->screens()->screen(index)->camera();
   _mousePressed = false;
-  _shiftPressed = false;
-  _ctrlPressed = false;
-  _altPressed = false;
-  _metaPressed = false;
+  _textOverlay = NULL;
+  _followableObject = NULL;
+  _moved = false;
+  _movedAtStep = 0;
+  _textScale = 0;
   // Auto-enable image capture if frames directory is specified
-  string framesDir = __YARS_GET_FRAMES_DIRECTORY;
-  _imgCaptureRunning = (framesDir.length() > 0);
+  _framesDirectory = __YARS_GET_FRAMES_DIRECTORY;
+  _imgCaptureRunning = (_framesDirectory.length() > 0);
+  // The pictures of all windows have the same names.
+  if (_imgCaptureRunning && _index > 0)
+    _framesDirectory += "/window-" + std::to_string(_index);
   _imgCaptureFrameIndex = 0;
   _firstCapture = true;
   _lastCaptureStep = 0;
   if (_imgCaptureRunning)
-    std::filesystem::create_directories(framesDir);
+    std::filesystem::create_directories(_framesDirectory);
   _followableIndex = 0;
   _closed = false;
   _fps = 0;
@@ -104,7 +113,19 @@ SdlWindow::SdlWindow(int index)
   _nextShadowMode = __SHADOWTYPE_TEXTURE_ADDITIVE + 1;
   _cameraVelocity = Ogre::Vector3::ZERO;
   _camAngularVelocity = 0.0;
-  __setupSDL();
+  try
+  {
+    __setupSDL();
+  }
+  catch (const std::exception &)
+  {
+    if (__willFilm())
+      std::cerr << "NOTHING IS RECORDED: there is no window, so no pictures and no video are saved." << std::endl;
+    if (_sdlWindow != NULL)
+      SDL_DestroyWindow(_sdlWindow);
+    throw; // the simulation goes on without a window
+  }
+  _nrOfWindows++;
   // __setScene();
 
   if (_windowConfiguration->useFollow) // start with following
@@ -135,10 +156,54 @@ void SdlWindow::wait()
   }
 }
 
+double SdlWindow::__stepsSinceLastMove()
+{
+  const auto now = std::chrono::steady_clock::now();
+  const unsigned long step = __YARS_GET_CONTINUOUS_STEP;
+  const double seconds = std::chrono::duration<double>(now - _movedAtTime).count();
+#ifdef USE_CAPTURE_VIDEO
+  const bool filming = _captureRunning || _imgCaptureRunning;
+#else  // USE_CAPTURE_VIDEO
+  const bool filming = _imgCaptureRunning;
+#endif // USE_CAPTURE_VIDEO
+
+  double steps = 1.0;
+  // A film shows the time of the simulation, however long a picture takes.
+  if (_moved && filming && !__YARS_GET_USE_PAUSE)
+    steps = (double)(step - _movedAtStep);
+  // The window shows the time of the one who looks at it. After a break the
+  // camera does not jump.
+  else if (_moved)
+    steps = std::min(seconds, 0.25) * (double)__YARS_GET_SIMULATOR_FREQUENCY;
+
+  _moved = true;
+  _movedAtTime = now;
+  _movedAtStep = step;
+  return steps;
+}
+
 bool SdlWindow::follow()
 {
-  if (_closed || !_windowConfiguration->useFollow || _followableObject == NULL)
+  if (_closed)
     return true;
+
+  // The camera glides on after the mouse, and loses a tenth of its speed in a
+  // sixtieth of a second. _cameraVelocity is its way in such a time.
+  const double steps = __stepsSinceLastMove();
+  const double left = pow(0.9, steps * 60.0 / (double)__YARS_GET_SIMULATOR_FREQUENCY);
+  const double times = (1.0 - left) / (1.0 - 0.9);
+  const Ogre::Vector3 glide = (_cameraVelocity.length() > 0.01) ? _cameraVelocity * times : Ogre::Vector3::ZERO;
+  const P3D turn = _camAngularVelocity * times;
+  const bool moves = glide != Ogre::Vector3::ZERO || _camAngularVelocity.length() > 0.0001;
+  _cameraVelocity *= left;
+  _camAngularVelocity *= left;
+
+  if (!_windowConfiguration->useFollow || _followableObject == NULL)
+  {
+    if (moves)
+      __fly(glide, turn);
+    return true;
+  }
 
   _cpos = _cameraNode->getPosition();
   _cdir = _camera->getRealDirection();
@@ -149,9 +214,10 @@ bool SdlWindow::follow()
   OGRE_TO_YARS(_clookAt, _ylookAt);
   _camData->setPosition(_ypos);
   _camData->setLookAt(_ylookAt);
-  OGRE_TO_YARS(_cameraVelocity, _camVelocity);
+  P3D yarsGlide;
+  OGRE_TO_YARS(glide, yarsGlide);
 
-  _cameraMan->update(_camVelocity);
+  _cameraMan->update(yarsGlide, steps);
 
   YARS_TO_OGRE(_camData->position(), _cpos);
   YARS_TO_OGRE(_camData->lookAt(), _clookAt);
@@ -172,6 +238,29 @@ bool SdlWindow::follow()
   P3D way = now - _followed;
   _followed = now;
   return !(way.length() > 0.5);
+}
+
+void SdlWindow::__fly(const Ogre::Vector3 &way, const P3D &turn)
+{
+  // FPS-style camera: track yaw and pitch as scalars and rebuild the
+  // orientation each frame. This guarantees the horizon stays horizontal
+  // (no roll accumulation) and handles the top-down singularity cleanly
+  // by clamping pitch. See __applyCameraOrientation() for the build.
+  _camYaw  -= Ogre::Radian(turn.x * FACTOR);
+  _camPitch -= Ogre::Radian(turn.y * FACTOR);
+  __applyCameraOrientation();
+
+  _cameraNode->translate(way, Ogre::Node::TS_LOCAL);
+
+  _cpos = _cameraNode->getPosition();
+  _cdir = _camera->getRealDirection();
+  _clookAt = _cpos;
+  for (int i = 0; i < 3; i++)
+    _clookAt[i] += _cdir[i];
+  OGRE_TO_YARS(_cpos, _ypos);
+  OGRE_TO_YARS(_clookAt, _ylookAt);
+  _camData->setPosition(_ypos);
+  _camData->setLookAt(_ylookAt);
 }
 
 void SdlWindow::step()
@@ -220,44 +309,16 @@ void SdlWindow::step()
     }
   }
 
-  // With a followed object, the camera was moved by follow() before the picture was drawn.
-  if (!_windowConfiguration->useFollow &&
-      (_cameraVelocity.length() > 0.01 || _camAngularVelocity.length() > 0.0001))
-  {
-    // cout << _cameraVelocity[0] << " "
-    // << _cameraVelocity[1] << " "
-    // << _cameraVelocity[2] << endl;
-
-    // FPS-style camera: track yaw and pitch as scalars and rebuild the
-    // orientation each frame. This guarantees the horizon stays horizontal
-    // (no roll accumulation) and handles the top-down singularity cleanly
-    // by clamping pitch. See __applyCameraOrientation() for the build.
-    _camYaw  -= Ogre::Radian(_camAngularVelocity.x * FACTOR);
-    _camPitch -= Ogre::Radian(_camAngularVelocity.y * FACTOR);
-    __applyCameraOrientation();
-
-    _cameraNode->translate(_cameraVelocity, Ogre::Node::TS_LOCAL);
-
-    _cpos = _cameraNode->getPosition();
-    _cdir = _camera->getRealDirection();
-    _clookAt = _cpos;
-    for (int i = 0; i < 3; i++)
-      _clookAt[i] += _cdir[i];
-    OGRE_TO_YARS(_cpos, _ypos);
-    OGRE_TO_YARS(_clookAt, _ylookAt);
-    _camData->setPosition(_ypos);
-    _camData->setLookAt(_ylookAt);
-  }
-
   __osd();
-
-  _cameraVelocity *= 0.9;
-  _camAngularVelocity *= 0.9;
 
   // Capture BEFORE swap, afterwards the backbuffer holds an older picture
   __capture();
 
   // Swap SDL buffers
+#ifdef __APPLE__
+  // With several windows the current one is the one drawn last.
+  SDL_GL_MakeCurrent(_sdlWindow, _glContext);
+#endif
   SDL_GL_SwapWindow(_sdlWindow);
 }
 
@@ -275,53 +336,31 @@ void SdlWindow::handleEvent(SDL_Event &event)
     cout << "multi gesture" << endl;
     break;
   case SDL_KEYDOWN:
-    switch (event.key.keysym.sym)
+    if (event.key.keysym.sym == SDLK_ESCAPE)
     {
-    case SDLK_ESCAPE:
       // Escape: quit the simulation (same as the window close button).
       __YARS_SET_EXIT(true);
-      _closed = true;
-      break;
-    case SDLK_LSHIFT:
-    case SDLK_RSHIFT:
-      _shiftPressed = true;
-      break;
-    case SDLK_RCTRL:
-    case SDLK_LCTRL:
-      _ctrlPressed = true;
-      break;
-    case SDLK_RALT:
-    case SDLK_LALT:
-      _altPressed = true;
-      break;
-    case SDLK_LGUI:
-      _metaPressed = true;
-      break;
-    default:
+      __hide();
       break;
     }
     __processKeyEvent(event.key.keysym.sym, event.key.keysym.mod);
-    break;
-  case SDL_KEYUP:
-    _shiftPressed = false;
-    _ctrlPressed = false;
-    _altPressed = false;
-    _metaPressed = false;
     break;
 
   case SDL_MOUSEMOTION:
     if (_mousePressed)
     {
-      if (_metaPressed && !_altPressed)
+      const bool alt = (SDL_GetModState() & KMOD_ALT) != 0;
+      const bool meta = (SDL_GetModState() & KMOD_GUI) != 0;
+      if (meta && !alt)
       {
         _cameraVelocity[0] += -event.motion.xrel * FACTOR;
         _cameraVelocity[2] += -event.motion.yrel * FACTOR;
       }
-      if (!_metaPressed && _altPressed)
+      if (!meta && alt)
       {
         _cameraVelocity[1] += event.motion.yrel * FACTOR;
       }
-      if (!_metaPressed && !_altPressed)
+      if (!meta && !alt)
       {
         _camAngularVelocity.x += event.motion.xrel * 10.0 * FACTOR;
         _camAngularVelocity.y += event.motion.yrel * 10.0 * FACTOR;
@@ -342,19 +381,12 @@ void SdlWindow::handleEvent(SDL_Event &event)
       break;
     case SDL_WINDOWEVENT_CLOSE:
       // The simulation ends when the last window is closed, see YarsViewModel.
-      _closed = true;
-      SDL_HideWindow(_sdlWindow);
+      __hide();
       break;
     case SDL_WINDOWEVENT_RESIZED:
-      _window->resize(event.window.data1, event.window.data2);
-      _window->windowMovedOrResized();
-      const Ogre::Real aspectRatio = Ogre::Real(_viewport->getActualWidth()) / Ogre::Real(_viewport->getActualHeight());
-      _camera->setAspectRatio(aspectRatio);
-
-      Ogre::Real x = _viewport->getActualWidth() - 10;
-      Ogre::Real y = 10;
-      if (_index == 0 && _textOverlay)
-        _textOverlay->setPosition(_legendString, x, y);
+    case SDL_WINDOWEVENT_SIZE_CHANGED:
+    case SDL_WINDOWEVENT_DISPLAY_CHANGED: // it may have more or fewer pixels per point
+      __fitToWindow();
       break;
     }
     // case SDL_MULTIGESTURE:
@@ -367,6 +399,27 @@ void SdlWindow::handleEvent(SDL_Event &event)
   }
 }
 
+void SdlWindow::__hide()
+{
+  _closed = true;
+  SDL_HideWindow(_sdlWindow);
+  _window->setActive(false); // Ogre need not draw it any more
+}
+
+void SdlWindow::__fitToWindow()
+{
+  int width = 0;
+  int height = 0;
+  SDL_GetWindowSize(_sdlWindow, &width, &height); // in points
+  if (width == 0 || height == 0)
+    return;
+  _window->resize(width, height);
+  _window->windowMovedOrResized();
+  const Ogre::Real aspectRatio = Ogre::Real(_viewport->getActualWidth()) / Ogre::Real(_viewport->getActualHeight());
+  _camera->setAspectRatio(aspectRatio);
+  __fitText();
+}
+
 SdlWindow::~SdlWindow()
 {
   // cout << "destructor" << endl;
@@ -375,6 +428,52 @@ SdlWindow::~SdlWindow()
 }
 
 static const int SAMPLES_PER_PIXEL = 4;
+
+int SdlWindow::_nrOfWindows = 0;
+
+bool SdlWindow::__willFilm()
+{
+  if (_imgCaptureRunning)
+    return true;
+#ifdef USE_CAPTURE_VIDEO
+  return __YARS_GET_USE_CAPTURE_CL || Data::instance()->current()->screens()->recording()->size() > 0;
+#else  // USE_CAPTURE_VIDEO
+  return false;
+#endif // USE_CAPTURE_VIDEO
+}
+
+bool SdlWindow::__openWindow(int samples)
+{
+  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 0 ? 1 : 0);
+  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
+
+  // All pixels of a screen with a high resolution are used, unless pictures are
+  // saved: those have exactly the size that was asked for, from the first to the
+  // last one.
+  Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL;
+  if (!__willFilm())
+    flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+
+  const bool placed = __YARS_GET_USE_WINDOW_GEOMETRY;
+  _sdlWindow = SDL_CreateWindow(placed ? _windowConfiguration->name.c_str() : "YARS 3D Simulation",
+                                placed ? _windowConfiguration->geometry.x() : SDL_WINDOWPOS_CENTERED,
+                                placed ? _windowConfiguration->geometry.y() : SDL_WINDOWPOS_CENTERED,
+                                _windowConfiguration->geometry.width(),
+                                _windowConfiguration->geometry.height(),
+                                flags);
+  if (_sdlWindow == NULL)
+    return false;
+
+  _glContext = SDL_GL_CreateContext(_sdlWindow);
+  if (_glContext != NULL)
+    return true;
+
+  const string error = SDL_GetError();
+  SDL_DestroyWindow(_sdlWindow);
+  _sdlWindow = NULL;
+  SDL_SetError("%s", error.c_str());
+  return false;
+}
 
 void SdlWindow::__setupSDL()
 {
@@ -388,60 +487,36 @@ void SdlWindow::__setupSDL()
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-  // Smooth edges. Ogre is asked for the same below.
-  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
-  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, SAMPLES_PER_PIXEL);
-
-  if (__YARS_GET_USE_WINDOW_GEOMETRY)
-  {
-    _sdlWindow = SDL_CreateWindow(_windowConfiguration->name.c_str(),
-                                  _windowConfiguration->geometry.x(),
-                                  _windowConfiguration->geometry.y(),
-                                  _windowConfiguration->geometry.width(),
-                                  _windowConfiguration->geometry.height(),
-                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
-  }
-  else
-  {
-    _sdlWindow = SDL_CreateWindow("YARS 3D Simulation",
-                                  SDL_WINDOWPOS_CENTERED,
-                                  SDL_WINDOWPOS_CENTERED,
-                                  _windowConfiguration->geometry.width(),
-                                  _windowConfiguration->geometry.height(),
-                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
-  }
-
-  if (_sdlWindow == NULL)
-  {
-    printf("SDL_CreateWindow failed: %s\n", SDL_GetError());
-    return;
-  }
-  else
-  {
-    // Make window visible and bring to front on macOS
-    SDL_ShowWindow(_sdlWindow);
-    SDL_RaiseWindow(_sdlWindow);
-
 #ifdef __APPLE__
-    // macOS-specific: Request focus and make window key
-    SDL_SetWindowInputFocus(_sdlWindow);
+  // All windows show the same scene, so they need the same meshes and textures.
+  SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, _index > 0 ? 1 : 0);
 #endif
 
-    // No SDL_UpdateWindowSurface here: it puts a software surface over the
-    // window, which hides everything OpenGL draws (black window on macOS).
-
-    // Mark window as visible immediately — SDL_WINDOWEVENT_SHOWN may never fire
-    // (e.g. on macOS the event queue may not deliver it before rendering starts)
-    _visible = true;
-  }
-
-  // Create OpenGL context for all platforms
-  SDL_GLContext glcontext = SDL_GL_CreateContext(_sdlWindow);
-  if (glcontext == NULL)
+  // Smooth edges, if the screen offers them. Ogre is asked for the same below.
+  int samples = SAMPLES_PER_PIXEL;
+  if (!__openWindow(samples))
   {
-    printf("SDL_GL_CreateContext failed: %s\n", SDL_GetError());
-    return;
+    std::cerr << "No smooth edges on this screen: " << SDL_GetError() << std::endl;
+    samples = 0;
+    if (!__openWindow(samples))
+      throw std::runtime_error(string("no window with OpenGL 3.3: ") + SDL_GetError());
   }
+
+  // Make window visible and bring to front on macOS
+  SDL_ShowWindow(_sdlWindow);
+  SDL_RaiseWindow(_sdlWindow);
+
+#ifdef __APPLE__
+  // macOS-specific: Request focus and make window key
+  SDL_SetWindowInputFocus(_sdlWindow);
+#endif
+
+  // No SDL_UpdateWindowSurface here: it puts a software surface over the
+  // window, which hides everything OpenGL draws (black window on macOS).
+
+  // Mark window as visible immediately — SDL_WINDOWEVENT_SHOWN may never fire
+  // (e.g. on macOS the event queue may not deliver it before rendering starts)
+  _visible = true;
 
   // SDL_WarpMouse(800/2, 600/2);
   // SDL_WM_GrabInput(SDL_GRAB_OFF);
@@ -450,10 +525,7 @@ void SdlWindow::__setupSDL()
   SDL_SysWMinfo syswm_info;
   SDL_VERSION(&syswm_info.version);
   if (!SDL_GetWindowWMInfo(_sdlWindow, &syswm_info))
-  {
-    printf("SDL_GetWindowWMInfo failed.\n");
-    return;
-  }
+    throw std::runtime_error(string("SDL_GetWindowWMInfo failed: ") + SDL_GetError());
 
 #ifdef __APPLE__
   // I suspect triple buffering is on by default, which makes vsync pointless?
@@ -468,7 +540,7 @@ void SdlWindow::__setupSDL()
 #ifdef __WINDOWS__
   params["externalGLControl"] = "1";
   // only supported for Win32 on Ogre 1.8 not on other platforms (documentation needs fixing to accurately reflect this)
-  params["externalGLContext"] = Ogre::StringConverter::toString((unsigned long)glcontext);
+  params["externalGLContext"] = Ogre::StringConverter::toString((unsigned long)_glContext);
   params["externalWindowHandle"] = Ogre::StringConverter::toString((unsigned long)syswm_info.info.win.window);
 #endif
 #ifdef __linux__
@@ -483,9 +555,11 @@ void SdlWindow::__setupSDL()
   params["externalWindowHandle"] = OSX_cocoa_view(syswm_info);
   params["macAPI"] = "cocoa";
   params["macAPICocoaUseNSView"] = "true";
+  // Else Ogre cannot change between the contexts of several windows.
+  params["currentGLContext"] = "true";
 #endif
 
-  params["FSAA"] = std::to_string(SAMPLES_PER_PIXEL);
+  params["FSAA"] = std::to_string(samples);
 
   // params["displayFrequency"] = 100;
 
@@ -513,8 +587,10 @@ void SdlWindow::__setupSDL()
   oss.str("");
   oss << "YARS Camera" << _index;
   _camera = _sceneManager->createCamera(oss.str());
-  _camera->setNearClipDistance(0.01f);
-  _camera->setFarClipDistance(1000000.0f);
+  // The nearer the first of the two, the less exact is the depth far away, and
+  // surfaces close to each other flicker. The corners of the sky are 7 km away.
+  _camera->setNearClipDistance(0.05f);
+  _camera->setFarClipDistance(10000.0f);
 
   // Create camera scene node and attach camera to it (modern OGRE API)
   oss.str("");
@@ -532,24 +608,6 @@ void SdlWindow::__setupSDL()
   __syncCameraEulerFromLookAt(_initialCameraPosition, _initialCameraLookAt);
   __applyCameraOrientation();
 
-  // Hook the "restore initial viewpoint" keyboard shortcut to a lambda
-  // that snaps this window's camera back to the XML state. With multiple
-  // windows the last registrant wins — fine in practice; the key event
-  // is single-target anyway.
-  KeyHandler::setRestoreViewpointCallback([this]() {
-    _cameraNode->setPosition(_initialCameraPosition);
-    __syncCameraEulerFromLookAt(_initialCameraPosition, _initialCameraLookAt);
-    __applyCameraOrientation();
-    _cameraVelocity     = Ogre::Vector3::ZERO;
-    _camAngularVelocity = P3D(0, 0, 0);
-    if (_windowConfiguration->useFollow)
-    {
-      // Drop out of follow so the user actually sees the reset state;
-      // otherwise the next frame's follow-mode update overrides it.
-      __toggleFollowing();
-    }
-  });
-
   const Ogre::Real aspectRatio = Ogre::Real(_windowConfiguration->geometry.width()) / Ogre::Real(_windowConfiguration->geometry.height());
   _camera->setAspectRatio(aspectRatio);
 
@@ -557,6 +615,8 @@ void SdlWindow::__setupSDL()
   Ogre::ColourValue fadeColour(0.1, 0.1, 0.5); // Dark blue background for contrast
   // _sceneManager->setFog(Ogre::FOG_EXP2, fadeColour, 0.001, 500.0, 1000.0);
   _viewport->setBackgroundColour(fadeColour);
+  // The text is made for the size of the first window.
+  _viewport->setOverlaysEnabled(_index == 0);
 
   // Use RTSS scheme so SGTechniqueResolverListener generates shaders for GL3+ core profile
   _viewport->setMaterialScheme(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
@@ -569,6 +629,21 @@ void SdlWindow::__setupSDL()
   _window->setActive(true);
   _window->setVisible(true);
   // glutSwapBuffers();
+}
+
+void SdlWindow::__restoreViewpoint()
+{
+  _cameraNode->setPosition(_initialCameraPosition);
+  __syncCameraEulerFromLookAt(_initialCameraPosition, _initialCameraLookAt);
+  __applyCameraOrientation();
+  _cameraVelocity     = Ogre::Vector3::ZERO;
+  _camAngularVelocity = P3D(0, 0, 0);
+  if (_windowConfiguration->useFollow)
+  {
+    // Drop out of follow so the user actually sees the reset state;
+    // otherwise the next frame's follow-mode update overrides it.
+    __toggleFollowing();
+  }
 }
 
 void SdlWindow::__syncCameraEulerFromLookAt(const Ogre::Vector3 &pos, const Ogre::Vector3 &lookAt)
@@ -618,12 +693,7 @@ void SdlWindow::setupOSD()
     return;
 
   Colour osdColour = _data->osdTimeFontColour();
-  std::vector<std::string> fonts;
-  auto fontOfHeight = [&fonts](const std::string &name, int height) {
-    fonts.push_back(TextOverlay::fontOfHeight(name, height));
-    return fonts.back();
-  };
-  string osdFont = fontOfHeight(_data->osdTimeFontName(), _data->osdTimeFontSize());
+  string osdFont = _data->osdTimeFontName();
   string fontsize;
 
   stringstream oss;
@@ -657,10 +727,10 @@ void SdlWindow::setupOSD()
   if (_index == 0 && _textOverlay)
     _textOverlay->addTextBox(_statsString, "", 10, 40, 100, 20,
                              Ogre::ColourValue(osdColour.red(), osdColour.green(), osdColour.blue(), osdColour.alpha()),
-                             fontOfHeight(_data->osdTimeFontName(), 16), "16");
+                             _data->osdTimeFontName(), "16");
 
   osdColour = _data->osdRobotFontColour();
-  osdFont = fontOfHeight(_data->osdRobotFontName(), _data->osdRobotFontSize());
+  osdFont = _data->osdRobotFontName();
   oss.str("");
   oss << _data->osdRobotFontSize();
   fontsize = oss.str();
@@ -681,33 +751,81 @@ void SdlWindow::setupOSD()
     _textOverlay->addTextBox(_legendString,
                              "^0YARS, Zahedi", _viewport->getActualWidth() - 10, 10, 15, 10,
                              Ogre::ColourValue(46.0 / 255.0, 72.0 / 255.0, 92.0 / 255.0, LEGEND_OPACITY),
-                             fontOfHeight("Legend", LEGEND_HEIGHT), std::to_string(LEGEND_HEIGHT));
+                             "Legend", std::to_string(LEGEND_HEIGHT));
     _textOverlay->alignRight(_legendString);
   }
 
+  _texts = {{_timeString,   _data->osdTimeFontName(),  _data->osdTimeFontSize()},
+            {_statsString,  _data->osdTimeFontName(),  16},
+            {_robotString,  _data->osdRobotFontName(), _data->osdRobotFontSize()},
+            {_legendString, "Legend",                  LEGEND_HEIGHT}};
+  __fitText();
+  __showText();
+}
+
+void SdlWindow::__fitText()
+{
+  if (_textOverlay == NULL)
+    return;
+
+  int width = 0;
+  int height = 0;
+  SDL_GetWindowSize(_sdlWindow, &width, &height);
+  if (height == 0)
+    return;
+  // Pixels per point: the text shall be as large on a screen with a high
+  // resolution as on any other, and as sharp as that screen allows.
+  const float scale = (float)_viewport->getActualHeight() / (float)height;
+
+  if (scale != _textScale)
+  {
+    _textScale = scale;
+    _textOverlay->setScale(scale);
+    for (const Text &t : _texts)
+    {
+      const int pixels = (int)round(t.height * scale);
+      const std::string font = TextOverlay::fontOfHeight(t.font, pixels);
+      __prepareFont(font);
+      _textOverlay->setFont(t.id, font, pixels);
+    }
+  }
+  _textOverlay->setPosition(_legendString, _viewport->getActualWidth() - 10 * scale, 10 * scale);
+}
+
+void SdlWindow::__showText()
+{
+  if (_textOverlay == NULL)
+    return;
+  const bool all = _windowConfiguration->onScreenDisplay;
+  _textOverlay->show(_timeString,   all && _windowConfiguration->osdElapsedTime);
+  _textOverlay->show(_statsString,  all && _windowConfiguration->osdFramePerSecond);
+  _textOverlay->show(_robotString,  all && _windowConfiguration->osdRobotInformation);
+  _textOverlay->show(_legendString, all);
+}
+
+void SdlWindow::__prepareFont(const std::string &fname)
+{
   // Fix font materials: RTSS generates a bad technique (lighting=on, no texture)
   // for font materials. Remove it so the overlay falls back to the base technique
   // (lighting=off, alpha_blend, with font texture) which renders correctly.
   const std::string rtssScheme = Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME;
-  for (const std::string &fname : fonts) {
-    auto font = Ogre::FontManager::getSingleton().getByName(fname, "General");
-    if (!font) continue;
-    font->load();
-    auto mat = font->getMaterial();
-    if (!mat) continue;
-    // Remove any bad RTSS technique
-    for (unsigned short t = mat->getNumTechniques(); t-- > 0;) {
-      if (mat->getTechnique(t)->getSchemeName() == rtssScheme)
-        mat->removeTechnique(t);
-    }
-    // Ensure base technique pass has correct settings
-    if (mat->getNumTechniques() > 0 && mat->getTechnique(0)->getNumPasses() > 0) {
-      auto *pass = mat->getTechnique(0)->getPass(0);
-      pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
-      pass->setDepthCheckEnabled(false);
-      pass->setDepthWriteEnabled(false);
-      pass->setLightingEnabled(false);
-    }
+  auto font = Ogre::FontManager::getSingleton().getByName(fname, "General");
+  if (!font) return;
+  font->load();
+  auto mat = font->getMaterial();
+  if (!mat) return;
+  // Remove any bad RTSS technique
+  for (unsigned short t = mat->getNumTechniques(); t-- > 0;) {
+    if (mat->getTechnique(t)->getSchemeName() == rtssScheme)
+      mat->removeTechnique(t);
+  }
+  // Ensure base technique pass has correct settings
+  if (mat->getNumTechniques() > 0 && mat->getTechnique(0)->getNumPasses() > 0) {
+    auto *pass = mat->getTechnique(0)->getPass(0);
+    pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+    pass->setDepthCheckEnabled(false);
+    pass->setDepthWriteEnabled(false);
+    pass->setLightingEnabled(false);
   }
 }
 
@@ -721,11 +839,9 @@ void SdlWindow::quit()
   if (_captureRunning)
     __closeMovie();
 #endif // USE_CAPTURE_VIDEO
-  // SDL_DestroyWindow(_sdlWindow);
-  SDL_Quit();
 }
 
-void SdlWindow::__processKeyEvent(char chr, int mod)
+void SdlWindow::__processKeyEvent(int key, int mod)
 {
   bool shift = (mod & KMOD_LSHIFT) || (mod & KMOD_RSHIFT);
 #ifdef __APPLE__
@@ -735,62 +851,39 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
 #endif // __APPLE__
   bool alt = (mod & KMOD_LALT) || (mod & KMOD_RALT);
 
-  switch (KeyHandler::instance()->handleKeyEvent(alt, cmd, shift, chr))
+  switch (KeyHandler::instance()->handleKeyEvent(alt, cmd, shift, key))
   {
   case YarsKeyFunction::Quit:
     // Ctrl-X: quit the simulation. The KeyHandler::exitSimulation() function
     // was already invoked by handleKeyEvent via the shortcut function pointer
     // and set __YARS_SET_EXIT(true); we also close this window so the GUI
     // tears down cleanly on the next event-pump tick.
-    _closed = true;
+    __hide();
     break;
   case YarsKeyFunction::PrintViewPoint:
-    ConsoleView::printViewpoint(_windowConfiguration->cameraPosition, _windowConfiguration->cameraLookAt);
+    __printViewpoint();
     break;
-    // #ifdef USE_CAPTURE_VIDEO
-    // case YarsKeyFunction::CaptureVideo:
-    // __toggleCaptureMovie();
-    // break;
-    // #endif // USE_CAPTURE_VIDEO
-    // case YarsKeyFunction::WriteFrames:
-    // __toggleWriteFrames();
-    // break;
-    // case YarsKeyFunction::VisualiseAxes:
-    // _windowConfiguration->visualiseAxes = !_windowConfiguration->visualiseAxes;
-    // break;
-    // case YarsKeyFunction::OpenNewWindow:
-    // __openNewWindow();
-    // break;
-    // case YarsKeyFunction::SetWindowTitle:
-    // __openWindowTitleDialog();
-    // break;
-    // case YarsKeyFunction::ShowWindowConfigurationDialog:
-    // __showDialog();
-    // break;
-    // case YarsKeyFunction::SetWindowSize:
-    // __setWindowSize();
-    // break;
-    // case YarsKeyFunction::OnScreenDisplay_FramesPerSecond:
-    // _windowConfiguration->osdFramePerSecond = !_windowConfiguration->osdFramePerSecond;
-    // break;
-    // case YarsKeyFunction::OnScreenDisplay_ElapsedTime:
-    // _windowConfiguration->osdElapsedTime = !_windowConfiguration->osdElapsedTime;
-    // break;
-    // case YarsKeyFunction::OnScreenDisplay:
-    // _windowConfiguration->onScreenDisplay = !_windowConfiguration->onScreenDisplay;
-    // break;
-    // case YarsKeyFunction::ToggleTextures:
-    // _windowConfiguration->useTextures = !_windowConfiguration->useTextures;
-    // break;
+  case YarsKeyFunction::RestoreViewpoint:
+    __restoreViewpoint();
+    break;
+  case YarsKeyFunction::OnScreenDisplay_FramesPerSecond:
+    _windowConfiguration->osdFramePerSecond = !_windowConfiguration->osdFramePerSecond;
+    __showText();
+    break;
+  case YarsKeyFunction::OnScreenDisplay_ElapsedTime:
+    _windowConfiguration->osdElapsedTime = !_windowConfiguration->osdElapsedTime;
+    __showText();
+    break;
+  case YarsKeyFunction::OnScreenDisplay:
+    _windowConfiguration->onScreenDisplay = !_windowConfiguration->onScreenDisplay;
+    __showText();
+    break;
   case YarsKeyFunction::ToggleFollowMode:
     __toggleFollowing();
     break;
   case YarsKeyFunction::CloseWindow:
-    _closed = true;
+    __hide();
     break;
-    // case YarsKeyFunction::ToggleTraces:
-    // _windowConfiguration->useTraces = !_windowConfiguration->useTraces;
-    // break;
   case YarsKeyFunction::PreviousFollowable:
     __previousFollowable();
     break;
@@ -806,8 +899,24 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
   }
 }
 
+void SdlWindow::__printViewpoint()
+{
+  if (Y_GET_DEBUG_LEVEL == YARS_FATAL)
+    return;
+  P3D position;
+  P3D lookAt;
+  const Ogre::Vector3 ogrePosition = _cameraNode->getPosition();
+  const Ogre::Vector3 ogreLookAt = ogrePosition + _camera->getRealDirection();
+  OGRE_TO_YARS(ogrePosition, position);
+  OGRE_TO_YARS(ogreLookAt, lookAt);
+  // In the way it is written in a scene.
+  cout << "\"camera\": {\"position\": {\"x\": " << position.x << ", \"y\": " << position.y << ", \"z\": " << position.z
+       << "}, \"lookAt\": {\"x\": " << lookAt.x << ", \"y\": " << lookAt.y << ", \"z\": " << lookAt.z << "}}" << endl;
+}
+
 void SdlWindow::__previousFollowable()
 {
+  CHECK_IF_THERE_ARE_FOLLOWABLES;
   _windowConfiguration->useFollow = true;
   int nr = Data::instance()->current()->screens()->followables()->size() - 1;
   _followableIndex--;
@@ -819,6 +928,7 @@ void SdlWindow::__previousFollowable()
 
 void SdlWindow::__nextFollowable()
 {
+  CHECK_IF_THERE_ARE_FOLLOWABLES;
   _windowConfiguration->useFollow = true;
   int nr = Data::instance()->current()->screens()->followables()->size();
   _followableIndex = (_followableIndex + 1) % nr;
@@ -853,18 +963,6 @@ void SdlWindow::__toggleFollowing()
   _followableObject = GET_FOLLOWABLE(_followableIndex);
   if (_windowConfiguration->useFollow)
     _cameraMan->follow(_followableObject);
-}
-
-// void SdlWindow::__openNewWindow()
-// {
-// notifyObservers(_m_newWindow);
-// }
-
-void SdlWindow::__toggleWriteFrames()
-{
-  _imgCaptureRunning = !_imgCaptureRunning;
-  if (_imgCaptureRunning)
-    __YARS_OPEN_FRAMES_DIRECTORY;
 }
 
 #ifdef USE_CAPTURE_VIDEO
@@ -1016,8 +1114,7 @@ void SdlWindow::__captureImageFrame()
   _imgCaptureFrameIndex++;
   ConsoleView::printCapturingInformation(_imgCaptureFrameIndex);
   stringstream oss;
-  string framesDir = __YARS_GET_FRAMES_DIRECTORY;
-  oss << framesDir << "/frame_" << setfill('0') << setw(8)
+  oss << _framesDirectory << "/frame_" << setfill('0') << setw(8)
       << _imgCaptureFrameIndex << ".png";
   // Capture directly from the main render window (already rendered by OgreHandler::step)
   try {
@@ -1180,4 +1277,8 @@ void SdlWindow::close()
   _ogreHandler = NULL;  // might have to be removed from ogre first
 
   SDL_DestroyWindow(_sdlWindow);
+
+  // It ends SDL for all windows, so only the last one may call it.
+  if (--_nrOfWindows == 0)
+    SDL_Quit();
 }

@@ -608,38 +608,6 @@ void YarsConfiguration::__writeConfig()
       << " = " << _keyboardShortcuts->printKeyboardShortcuts.keyCode
       << endl;
   configOutStream
-      << __KEYBOARD_OPTIONS_RELOAD_ON_RESET_KEY_OPTION
-      << " = " << _keyboardShortcuts->toggleReloadOnReset.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_CAPTURE_VIDEO_KEY_OPTION
-      << " = " << _keyboardShortcuts->captureVideo.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_WRITE_FRAMES_KEY_OPTION
-      << " = " << _keyboardShortcuts->writeFrames.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_VISUALISE_AXES_KEY_OPTION
-      << " = " << _keyboardShortcuts->visualiseAxes.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_OPEN_NEW_WINDOW_KEY_OPTION
-      << " = " << _keyboardShortcuts->openNewWindow.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_SET_WINDOW_TITLE_KEY_OPTION
-      << " = " << _keyboardShortcuts->setWindowSize.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_SHOW_WINDOW_CONFIGURATION_DIALOG_KEY_OPTION
-      << " = " << _keyboardShortcuts->showWindowConfigurationDialog.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_SET_WINDOW_SIZE_KEY_OPTION
-      << " = " << _keyboardShortcuts->setWindowSize.keyCode
-      << endl;
-  configOutStream
       << __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_FRAMES_PER_SECOND_KEY_OPTION
       << " = " << _keyboardShortcuts->onScreenDisplay_FramesPerSecond.keyCode
       << endl;
@@ -652,16 +620,8 @@ void YarsConfiguration::__writeConfig()
       << " = " << _keyboardShortcuts->onScreenDisplay.keyCode
       << endl;
   configOutStream
-      << __KEYBOARD_OPTIONS_TOGGLE_TEXTURES_KEY_OPTION
-      << " = " << _keyboardShortcuts->toggleTextures.keyCode
-      << endl;
-  configOutStream
       << __KEYBOARD_OPTIONS_TOGGLE_FOLLOW_MODE_KEY_OPTION
       << " = " << _keyboardShortcuts->toggleFollowMode.keyCode
-      << endl;
-  configOutStream
-      << __KEYBOARD_OPTIONS_TOGGLE_TRACES_KEY_OPTION
-      << " = " << _keyboardShortcuts->toggleTraces.keyCode
       << endl;
   configOutStream
       << __KEYBOARD_OPTIONS_PREVIOUS_FOLLOWABLE_KEY_OPTION

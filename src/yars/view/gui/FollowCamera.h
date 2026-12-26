@@ -31,7 +31,12 @@ class FollowCamera
     double distXY(P3D a, P3D b);
 
     virtual void init(DataObject *f, DataCamera *cam) = 0;
-    virtual void update(P3D currentCamVelocity) = 0;
+    /**
+     * way:   how far the user moved the camera since the last call.
+     * steps: the time since then in steps of the simulation. The camera must
+     *        not depend on how often it is called.
+     */
+    virtual void update(P3D way, double steps) = 0;
 
   protected:
     DataObject          *followable;

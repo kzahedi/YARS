@@ -40,6 +40,8 @@ YarsViewModel::YarsViewModel()
     {
       std::cout << "No display detected - automatically switching to headless mode." << std::endl;
       std::cout << "Physics simulation will run without visualization." << std::endl;
+      if (__YARS_GET_USE_CAPTURE_CL || __YARS_GET_FRAMES_DIRECTORY.length() > 0)
+        std::cerr << "NOTHING IS RECORDED: there is no window, so no pictures and no video are saved." << std::endl;
       // Don't initialize GUI components, just continue with physics
       return;
     }

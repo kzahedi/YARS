@@ -25,6 +25,8 @@ add_executable(
   unit/test_gaussian_noise.cpp
   unit/test_constraint_solver.cpp
   ${CMAKE_SOURCE_DIR}/src/yars/physics/bullet/ConstraintSolver.cpp
+  unit/test_pid.cpp
+  unit/test_keyboard_shortcuts.cpp
   integration/test_simulation.cpp
 )
 

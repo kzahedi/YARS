@@ -47,13 +47,13 @@ void OrbitCam::init(DataObject *f, DataCamera *cam)
   _fromZ.setInitialValue(pos.z);
 }
 
-void OrbitCam::update(P3D vel)
+void OrbitCam::update(P3D way, double steps)
 {
   updateFollowablePosition();
 
-  if(vel.length() > 0.01)
+  if(way.length() > 0.0)
   {
-    P3D pos = _camera->position() + vel;
+    P3D pos = _camera->position() + way;
     _distance = distXY(pos, followablePosition);
     newCameraPosition.x = pos.x;
     newCameraPosition.y = pos.y;
@@ -71,16 +71,16 @@ void OrbitCam::update(P3D vel)
   }
   else
   {
-    _angle += _angularVelocity;
+    _angle += _angularVelocity * steps;
 
-    newCameraPosition.x = _fromX.update(followablePosition.x + sin(_angle) * _distance);
-    newCameraPosition.y = _fromY.update(followablePosition.y + cos(_angle) * _distance);
-    newCameraPosition.z = _fromZ.update(followablePosition.z + _zOffset);
+    newCameraPosition.x = _fromX.advance(followablePosition.x + sin(_angle) * _distance, steps);
+    newCameraPosition.y = _fromY.advance(followablePosition.y + cos(_angle) * _distance, steps);
+    newCameraPosition.z = _fromZ.advance(followablePosition.z + _zOffset, steps);
   }
 
-  lookAtPosition.x = _lookAtX.update(followablePosition.x);
-  lookAtPosition.y = _lookAtY.update(followablePosition.y);
-  lookAtPosition.z = _lookAtZ.update(followablePosition.z);
+  lookAtPosition.x = _lookAtX.advance(followablePosition.x, steps);
+  lookAtPosition.y = _lookAtY.advance(followablePosition.y, steps);
+  lookAtPosition.z = _lookAtZ.advance(followablePosition.z, steps);
 
   _camera->setPosition(newCameraPosition);
   _camera->setLookAt(lookAtPosition);

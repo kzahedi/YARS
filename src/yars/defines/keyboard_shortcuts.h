@@ -78,44 +78,6 @@
 #define __KEYBOARD_OPTIONS_PRINT_KEYBOARD_SHORT_CUTS_KEY \
   "<h>"
 
-#define __KEYBOARD_OPTIONS_RELOAD_ON_RESET_KEY_OPTION \
-  "reload_xml_on_reset"
-#define __KEYBOARD_OPTIONS_RELOAD_ON_RESET_KEY_DESCRIPTION \
-  "When set, YARS reloads the XML Files during every reset"
-#define __KEYBOARD_OPTIONS_RELOAD_ON_RESET_KEY \
-  "<S-L>"
-
-
-
-#define __KEYBOARD_OPTIONS_CAPTURE_VIDEO_KEY_OPTION \
-  "capture_video"
-#define __KEYBOARD_OPTIONS_CAPTURE_VIDEO_KEY_DESCRIPTION \
-  "Start/Stop capturing of a video"
-#define __KEYBOARD_OPTIONS_CAPTURE_VIDEO_KEY\
-  "<C-C>"
-
-
-#define __KEYBOARD_OPTIONS_WRITE_FRAMES_KEY_OPTION \
-  "capture_frames"
-#define __KEYBOARD_OPTIONS_WRITE_FRAMES_DESCRIPTION \
-  "Start/Stop capturing of frames"
-#define __KEYBOARD_OPTIONS_WRITE_FRAMES_KEY \
-  "<C-F>"
-
-#define __KEYBOARD_OPTIONS_VISUALISE_AXES_KEY_OPTION \
-  "visualise_axes"
-#define __KEYBOARD_OPTIONS_VISUALISE_AXES_DESCRIPTION \
-  "Toggle the visualisation of axes in the origin"
-#define __KEYBOARD_OPTIONS_VISUALISE_AXES_KEY \
-  "<C-A>"
-
-#define __KEYBOARD_OPTIONS_OPEN_NEW_WINDOW_KEY_OPTION \
-  "open_new_window"
-#define __KEYBOARD_OPTIONS_OPEN_NEW_WINDOW_DESCRIPTION \
-  "Opens a new window of the entire scene"
-#define __KEYBOARD_OPTIONS_OPEN_NEW_WINDOW_KEY \
-  "<C-N>"
-
 #define __KEYBOARD_OPTIONS_CLOSE_WINDOW_KEY_OPTION \
   "close_window"
 #define __KEYBOARD_OPTIONS_CLOSE_WINDOW_DESCRIPTION \
@@ -123,31 +85,10 @@
 #define __KEYBOARD_OPTIONS_CLOSE_WINDOW_KEY \
   "<C-W>"
 
-#define __KEYBOARD_OPTIONS_SET_WINDOW_TITLE_KEY_OPTION \
-  "set_window_title_dialogue"
-#define __KEYBOARD_OPTIONS_SET_WINDOW_TITLE_DESCRIPTION \
-  "Opens a dialogue to set the window title"
-#define __KEYBOARD_OPTIONS_SET_WINDOW_TITLE_KEY \
-  "<C-T>"
-
-#define __KEYBOARD_OPTIONS_SHOW_WINDOW_CONFIGURATION_DIALOG_KEY_OPTION \
-  "open_window_configuration_dialogue"
-#define __KEYBOARD_OPTIONS_SHOW_WINDOW_CONFIGURATION_DIALOG_DESCRIPTION \
-  "Opens the dialogue to set the window options"
-#define __KEYBOARD_OPTIONS_SHOW_WINDOW_CONFIGURATION_DIALOG_KEY \
-  "<C-D>"
-
-#define __KEYBOARD_OPTIONS_SET_WINDOW_SIZE_KEY_OPTION \
-  "set_window_size_dialogue"
-#define __KEYBOARD_OPTIONS_SET_WINDOW_SIZE_DESCRIPTION \
-  "Open the dialogue to set the current window size"
-#define __KEYBOARD_OPTIONS_SET_WINDOW_SIZE_KEY \
-  "<C-S>"
-
 #define __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_FRAMES_PER_SECOND_KEY_OPTION \
   "osd_frames_per_second"
 #define __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_FRAMES_PER_SECOND_DESCRIPTION \
-  "On-Screen-Display: Display \"Frames Per Second\" information"
+  "On-Screen-Display: Display how fast the simulation runs"
 #define __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_FRAMES_PER_SECOND_KEY \
   "<C-F>"
 
@@ -165,13 +106,6 @@
 #define __KEYBOARD_OPTIONS_ON_SCREEN_DISPLAY_KEY \
   "<C-O>"
 
-#define __KEYBOARD_OPTIONS_TOGGLE_TEXTURES_KEY_OPTION \
-  "toggle_textures"
-#define __KEYBOARD_OPTIONS_TOGGLE_TEXTURES_DESCRIPTION \
-  "Toggle the visualisation of textures"
-#define __KEYBOARD_OPTIONS_TOGGLE_TEXTURES_KEY \
-  "<C-S-T>"
-
 #define __KEYBOARD_OPTIONS_PRINT_VIEW_POINT_KEY_OPTION \
   "print_viewpoint"
 #define __KEYBOARD_OPTIONS_PRINT_VIEW_POINT_DESCRIPTION \
@@ -185,13 +119,6 @@
   "Toggle following of objects"
 #define __KEYBOARD_OPTIONS_TOGGLE_FOLLOW_MODE_KEY \
   "<F>"
-
-#define __KEYBOARD_OPTIONS_TOGGLE_TRACES_KEY_OPTION \
-  "toggle_traces"
-#define __KEYBOARD_OPTIONS_TOGGLE_TRACES_DESCRIPTION \
-  "Toggle the visualisation of traces"
-#define __KEYBOARD_OPTIONS_TOGGLE_TRACES_KEY \
-  "<T>"
 
 #define __KEYBOARD_OPTIONS_PREVIOUS_FOLLOWABLE_KEY_OPTION \
   "previous_followable"
@@ -220,12 +147,5 @@
   "Switch to the next follow mode"
 #define __KEYBOARD_OPTIONS_NEXT_FOLLOW_MODE_KEY \
   "<4>"
-
-#define __KEYBOARD_OPTIONS_SHOOT_BOX_KEY_OPTION \
-  "shoot_box"
-#define __KEYBOARD_OPTIONS_SHOOT_BOX_DESCRIPTION \
-  "Shoot a box"
-#define __KEYBOARD_OPTIONS_SHOOT_BOX_KEY \
-  "<B>"
 
 #endif // __KEYBOARD_SHORT_CUTS_ENGLISH_H__

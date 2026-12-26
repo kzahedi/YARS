@@ -17,6 +17,7 @@
 #endif // USE_CAPTURE_VIDEO
 
 #include <atomic>
+#include <chrono>
 #include <pthread.h>
 
 namespace yars {
@@ -30,7 +31,8 @@ public:
     void reset();
     void quit();
     void step();
-    /** Moves the camera to the followed object. False if that has jumped since the last call, as at a reset. */
+    /** Moves the camera, to be called before a picture is drawn. False if the followed object has jumped since the last
+     * call, as at a reset. */
     bool follow();
     void handleEvent(SDL_Event &event);
     bool visible();
@@ -52,9 +54,24 @@ public:
 private:
     void __osd();
     void __setupSDL();
-    void __processKeyEvent(char, int);
-    void __toggleWriteFrames();
-    // void __openNewWindow();
+    /** False if the screen does not offer so many samples per pixel. */
+    bool __openWindow(int samples);
+    // True if pictures or a video will be saved.
+    bool __willFilm();
+    // No longer visible and not drawn any more.
+    void __hide();
+    // Everything that depends on the size of the window or on the screen it is on.
+    void __fitToWindow();
+    void __fitText();
+    void __showText();
+    void __prepareFont(const std::string &fname);
+    void __processKeyEvent(int key, int mod);
+    void __printViewpoint();
+    void __restoreViewpoint();
+    // The time that the camera may move now, in steps of the simulation.
+    double __stepsSinceLastMove();
+    // Moves the camera freely, way in its own directions.
+    void __fly(const Ogre::Vector3 &way, const P3D &turn);
     void __toggleFollowing();
     void __nextFollowMode();
     void __previousFollowMode();
@@ -103,12 +120,9 @@ private:
     WindowConfiguration *_windowConfiguration;
     CameraMan *_cameraMan;
     bool _mousePressed;
-    bool _shiftPressed;
-    bool _ctrlPressed;
-    bool _altPressed;
-    bool _metaPressed;
     bool _imgCaptureRunning;
     int _imgCaptureFrameIndex;
+    string _framesDirectory;
     bool _firstCapture;
     unsigned long _lastCaptureStep;
     int _fps;
@@ -125,6 +139,9 @@ private:
     string _timeString;
     string _robotString;
     string _legendString;
+    struct Text { string id; string font; int height; }; // height in points
+    std::vector<Text> _texts;
+    float _textScale;
 
     OgreHandler *_ogreHandler;
 
@@ -134,7 +151,6 @@ private:
     Ogre::Vector3 _cameraVelocity;
     P3D _ypos;
     P3D _ylookAt;
-    P3D _camVelocity;
     P3D _camAngularVelocity;
     // FPS-style camera state: yaw (around world up), pitch (around camera-local
     // right after yaw). Rebuilding orientation from these every frame avoids
@@ -150,11 +166,16 @@ private:
     Ogre::Vector3 _initialCameraLookAt;
     Uint32 _windowID;
     SDL_Window *_sdlWindow;
+    SDL_GLContext _glContext;
+    bool _moved; // the camera, at least once
+    std::chrono::steady_clock::time_point _movedAtTime;
+    unsigned long _movedAtStep;
     bool _visible;
     bool _added;
     bool _closed;
 
     static bool _simulationRunning;
+    static int _nrOfWindows;
 };
 
 } // namespace yars

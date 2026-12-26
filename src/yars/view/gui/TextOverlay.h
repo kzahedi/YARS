@@ -39,6 +39,10 @@ public:
   void setPosition(const std::string &ID, Ogre::Real x, Ogre::Real y);
   // The text ends at its x position instead of beginning there.
   void alignRight(const std::string &ID);
+  // Pixels per point. Distances from the edges are given in points.
+  void setScale(float scale);
+  void setFont(const std::string &ID, const std::string &fontname, int charheight);
+  void show(const std::string &ID, bool visible);
   // Makes a font of the same kind whose lines are so many pixels high and
   // returns its name. Letters that are drawn in another size and then scaled
   // have rough edges.
@@ -68,6 +72,7 @@ private:
   int _robotFontSize;
   int _timeFontSize;
   int _statsFontSize;
+  float _scale;
 };
 
 #endif // __TEXT_OVERLAY_H__

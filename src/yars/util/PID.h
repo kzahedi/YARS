@@ -19,6 +19,9 @@ class PID
     PID & operator=(const PID &b);
 
     double update(double value, bool debug = false);
+    // The same for any number of steps, also a part of one. One step gives
+    // exactly the result of update.
+    double advance(double value, double steps);
 
     void setPID(double p, double i, double d, int size = 3);
     void setP(double p);

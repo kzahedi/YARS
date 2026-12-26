@@ -106,7 +106,7 @@ Common flags:
 | `--nogui` | Headless mode; physics runs without rendering. Required for SSH / batch / CI. |
 | `--iterations N` | Cap simulation steps. Useful for CI smoke tests. |
 | `--xml path/to/scene.xml` | Scene configuration. |
-| `--framesDirectory <dir>` | Save one PNG for each physics step, `frame_00000001.png` and so on. |
+| `--framesDirectory <dir>` | Save one PNG for each physics step, `frame_00000001.png` and so on. A second window saves its pictures in the subfolder `window-1`. |
 | `--capture` | Record a video (H.264). Only if built with `-DYARS_USE_CAPTURE_VIDEO=ON`, which needs FFmpeg. |
 | `--captureFrameRate N` | Pictures per second of the video, 50 by default and at most one for each physics step. The movement is most even if the physics frequency can be divided by it. |
 | `--captureDirectory <dir>`, `--captureName <name>` | Where the video goes. A number is added to the name: `yars-0001.mp4`. |

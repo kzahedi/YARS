@@ -25,6 +25,7 @@ TextOverlay::TextOverlay(string name)
   _robotFontSize = 12;
   _timeFontSize  = 12;
   _statsFontSize = 12;
+  _scale         = 1;
   _overlayMgr    = Ogre::OverlayManager::getSingletonPtr();
 
   _overlay = _overlayMgr->create(name.c_str());
@@ -78,20 +79,20 @@ void TextOverlay::setText(const std::string& ID, const std::string& Text, int wi
       if(c[i] == '\n') nr_of_lines++;
     }
     // float height = _robotFontSize * nr_of_lines;
-    float height = 1.5 * _robotFontSize * nr_of_lines;
-    textBox->setPosition(10, windowHeight-height-25);
+    float height = 1.5 * _robotFontSize * nr_of_lines * _scale;
+    textBox->setPosition(10 * _scale, windowHeight - height - 25 * _scale);
     textBox->setHeight(height);
   }
 
   if(ID.find("time") != std::string::npos)
   {
-    textBox->setPosition(10, 10);
+    textBox->setPosition(10 * _scale, 10 * _scale);
     textBox->setHeight((int)_timeFontSize);
   }
 
   if(ID.find("stats") != std::string::npos)
   {
-    textBox->setPosition(10, 10 + 1.2 * _timeFontSize + 5);
+    textBox->setPosition(10 * _scale, (10 + 1.2 * _timeFontSize + 5) * _scale);
     textBox->setHeight((int)_statsFontSize);
   }
 
@@ -152,6 +153,25 @@ bool TextOverlay::hasOverlay(const std::string& ID)
 void TextOverlay::alignRight(const std::string& ID)
 {
   static_cast<Ogre::TextAreaOverlayElement*>(_overlayMgr->getOverlayElement(ID))->setAlignment(Ogre::TextAreaOverlayElement::Right);
+}
+
+void TextOverlay::setScale(float scale)
+{
+  _scale = scale;
+}
+
+void TextOverlay::setFont(const std::string& ID, const std::string& fontname, int charheight)
+{
+  Ogre::OverlayElement* textBox = _overlayMgr->getOverlayElement(ID);
+  textBox->setParameter("font_name", fontname);
+  textBox->setParameter("char_height", std::to_string(charheight));
+}
+
+void TextOverlay::show(const std::string& ID, bool visible)
+{
+  Ogre::OverlayElement* textBox = _overlayMgr->getOverlayElement(ID);
+  if(visible) textBox->show();
+  else        textBox->hide();
 }
 
 static Ogre::FontPtr __copyFont(const Ogre::FontPtr &font, const std::string &name, float size)

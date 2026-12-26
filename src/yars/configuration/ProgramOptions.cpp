@@ -78,7 +78,6 @@ ProgramOptions::ProgramOptions(int argc, char **argv,
   _app.add_option("--lib", _configuration->lib, __PO_OPTION_LIB_DESCRIPTION);
 
   // Keyboard shortcuts (from config file)
-  _app.add_option("--captureVideoKey", keyboardShortcuts->captureVideo.keyCode);
   _app.add_option("--quitKey", keyboardShortcuts->quit.keyCode);
   _app.add_option("--resetKey", keyboardShortcuts->reset.keyCode);
   _app.add_option("--pauseKey", keyboardShortcuts->pause.keyCode);
@@ -90,24 +89,29 @@ ProgramOptions::ProgramOptions(int argc, char **argv,
   _app.add_option("--decreaseSimSpeedKey", keyboardShortcuts->decreaseSimSpeed.keyCode);
   _app.add_option("--increaseSimSpeedKey", keyboardShortcuts->increaseSimSpeed.keyCode);
   _app.add_option("--printKeyboardShortcutsKey", keyboardShortcuts->printKeyboardShortcuts.keyCode);
-  _app.add_option("--toggleReloadOnResetKey", keyboardShortcuts->toggleReloadOnReset.keyCode);
-  _app.add_option("--writeFramesKey", keyboardShortcuts->writeFrames.keyCode);
-  _app.add_option("--visualiseAxesKey", keyboardShortcuts->visualiseAxes.keyCode);
-  _app.add_option("--openNewWindowKey", keyboardShortcuts->openNewWindow.keyCode);
-  _app.add_option("--setWindowTitleKey", keyboardShortcuts->setWindowTitle.keyCode);
-  _app.add_option("--showWindowConfigurationDialogKey", keyboardShortcuts->showWindowConfigurationDialog.keyCode);
-  _app.add_option("--setWindowSizeKey", keyboardShortcuts->setWindowSize.keyCode);
   _app.add_option("--osdFpsKey", keyboardShortcuts->onScreenDisplay_FramesPerSecond.keyCode);
   _app.add_option("--osdElapsedTimeKey", keyboardShortcuts->onScreenDisplay_ElapsedTime.keyCode);
   _app.add_option("--osdKey", keyboardShortcuts->onScreenDisplay.keyCode);
-  _app.add_option("--toggleTexturesKey", keyboardShortcuts->toggleTextures.keyCode);
   _app.add_option("--printViewPointKey", keyboardShortcuts->printViewPoint.keyCode);
   _app.add_option("--toggleFollowModeKey", keyboardShortcuts->toggleFollowMode.keyCode);
-  _app.add_option("--toggleTracesKey", keyboardShortcuts->toggleTraces.keyCode);
   _app.add_option("--previousFollowableKey", keyboardShortcuts->previousFollowable.keyCode);
   _app.add_option("--nextFollowableKey", keyboardShortcuts->nextFollowable.keyCode);
   _app.add_option("--previousFollowModeKey", keyboardShortcuts->previousFollowMode.keyCode);
   _app.add_option("--nextFollowModeKey", keyboardShortcuts->nextFollowMode.keyCode);
+
+  // Keys of functions that are gone. They are not in the help, but an old command
+  // line that names them still starts YARS.
+  for (const char *old : {"--toggleReloadOnResetKey",
+                          "--captureVideoKey",
+                          "--writeFramesKey",
+                          "--visualiseAxesKey",
+                          "--openNewWindowKey",
+                          "--setWindowTitleKey",
+                          "--showWindowConfigurationDialogKey",
+                          "--setWindowSizeKey",
+                          "--toggleTexturesKey",
+                          "--toggleTracesKey"})
+    _app.add_option(old, _oldKey)->group("");
 
   // Positional argument for XML file
   _app.add_option("xmlfile", _configuration->xml, "XML simulation file");

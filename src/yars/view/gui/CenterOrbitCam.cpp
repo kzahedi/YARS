@@ -24,10 +24,10 @@ void CenterOrbitCam::init(DataObject *f, DataCamera *cam)
   _angle = atan2(x, y);
 }
 
-void CenterOrbitCam::update(P3D vel)
+void CenterOrbitCam::update(P3D way, double steps)
 {
-  _angle += _angularVelocity;
-  P3D pos = _camera->position() + vel;
+  _angle += _angularVelocity * steps;
+  P3D pos = _camera->position() + way;
   _distance = distXY(_center, pos);
   _newCameraPosition.x = _center.x + sin(_angle) * _distance;
   _newCameraPosition.y = _center.y + cos(_angle) * _distance;

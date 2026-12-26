@@ -9,7 +9,7 @@ class CenterOrbitCam : public FollowCamera
     CenterOrbitCam(WindowConfiguration *configuration);
 
     void init(DataObject* f, DataCamera *cam);
-    void update(P3D vel);
+    void update(P3D way, double steps);
     void name(string *name);
 
   private:
