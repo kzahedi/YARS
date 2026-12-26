@@ -267,11 +267,6 @@ void SdlWindow::handleEvent(SDL_Event &event)
   case SDL_MULTIGESTURE:
     cout << "multi gesture" << endl;
     break;
-  case SDL_QUIT:
-    // Window close button: ask the main loop to terminate.
-    __YARS_SET_EXIT(true);
-    _closed = true;
-    break;
   case SDL_KEYDOWN:
     switch (event.key.keysym.sym)
     {
@@ -339,7 +334,9 @@ void SdlWindow::handleEvent(SDL_Event &event)
       _visible = true;
       break;
     case SDL_WINDOWEVENT_CLOSE:
+      // The simulation ends when the last window is closed, see YarsViewModel.
       _closed = true;
+      SDL_HideWindow(_sdlWindow);
       break;
     case SDL_WINDOWEVENT_RESIZED:
       _window->resize(event.window.data1, event.window.data2);
@@ -361,7 +358,6 @@ void SdlWindow::handleEvent(SDL_Event &event)
     __handleFingerDown(event);
     break;
   }
-  step();
 }
 
 SdlWindow::~SdlWindow()
@@ -370,6 +366,8 @@ SdlWindow::~SdlWindow()
   // SDL_DestroyWindow(_sdlWindow);
   // SDL_Quit();
 }
+
+static const int SAMPLES_PER_PIXEL = 4;
 
 void SdlWindow::__setupSDL()
 {
@@ -383,6 +381,9 @@ void SdlWindow::__setupSDL()
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+  // Smooth edges. Ogre is asked for the same below.
+  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, SAMPLES_PER_PIXEL);
 
   if (__YARS_GET_USE_WINDOW_GEOMETRY)
   {
@@ -391,7 +392,7 @@ void SdlWindow::__setupSDL()
                                   _windowConfiguration->geometry.y(),
                                   _windowConfiguration->geometry.width(),
                                   _windowConfiguration->geometry.height(),
-                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL | SDL_WINDOW_ALWAYS_ON_TOP);
+                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
   }
   else
   {
@@ -400,7 +401,7 @@ void SdlWindow::__setupSDL()
                                   SDL_WINDOWPOS_CENTERED,
                                   _windowConfiguration->geometry.width(),
                                   _windowConfiguration->geometry.height(),
-                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL | SDL_WINDOW_ALWAYS_ON_TOP);
+                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
   }
 
   if (_sdlWindow == NULL)
@@ -476,6 +477,8 @@ void SdlWindow::__setupSDL()
   params["macAPI"] = "cocoa";
   params["macAPICocoaUseNSView"] = "true";
 #endif
+
+  params["FSAA"] = std::to_string(SAMPLES_PER_PIXEL);
 
   // params["displayFrequency"] = 100;
 

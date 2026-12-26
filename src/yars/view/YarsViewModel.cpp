@@ -6,9 +6,15 @@
 #include <yars/util/Timer.h>
 
 #include <OGRE/Ogre.h>
+#include <algorithm>
+#include <chrono>
+#include <thread>
 #include <unistd.h>
 
 namespace yars {
+
+// More than a screen can show would only take time from the physics.
+static const int MAX_PICTURES_PER_SECOND = 60;
 
 YarsViewModel::YarsViewModel()
 {
@@ -108,8 +114,15 @@ void YarsViewModel::visualiseScene()
 
   while (SDL_PollEvent(&_event))
   {
+    // It belongs to no window, so none of them would take it.
+    if (_event.type == SDL_QUIT)
+      __YARS_SET_EXIT(true);
     for (auto &i : _windowManager) if (i) i->handleEvent(_event);
   }
+
+  if (!_windowManager.empty() &&
+      std::all_of(_windowManager.begin(), _windowManager.end(), [](auto &i) { return !i || i->closed(); }))
+    __YARS_SET_EXIT(true);
 }
 
 void YarsViewModel::reset()
@@ -158,6 +171,10 @@ void YarsViewModel::createNewWindow()
 
 void YarsViewModel::run()
 {
+  using Clock = std::chrono::steady_clock;
+  const auto pause = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / MAX_PICTURES_PER_SECOND));
+  auto next = Clock::now();
+
   while (_run)
   {
     if (_sync)
@@ -181,6 +198,9 @@ void YarsViewModel::run()
     else
     {
       visualiseScene();
+      // A late picture does not make the next ones hurry.
+      next = std::max(next + pause, Clock::now());
+      std::this_thread::sleep_until(next);
     }
 
     // Note: GUI does NOT auto-exit based on step count.
