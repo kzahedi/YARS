@@ -135,6 +135,15 @@ jobs:
         run: |
           ./build/bin/yars --iterations 100 --nogui --xml xml/braitenberg_nocontroller.json
 
+      - name: Unit tests, communication tests, all configs
+        env:
+          LD_LIBRARY_PATH: ${{ env.OGRE_INSTALL_PREFIX }}/lib:${{ env.BULLET_INSTALL_PREFIX }}/lib
+        run: |
+          python3 tests/integration/test_communication.py
+          cd build
+          ./bin/yars_tests
+          YARS_REPO_ROOT="$GITHUB_WORKSPACE" YARS_BIN="$PWD/bin/yars" ./bin/yars_json_parse_all
+
       - name: Locate contrib controller libraries
         id: contrib
         run: |

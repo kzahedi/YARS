@@ -122,6 +122,13 @@ jobs:
           cd build
           ./bin/yars --iterations 100 --nogui --xml ../xml/braitenberg.json
 
+      - name: Unit tests, communication tests, all configs
+        run: |
+          python3 tests/integration/test_communication.py
+          cd build
+          ./bin/yars_tests
+          YARS_REPO_ROOT="$GITHUB_WORKSPACE" YARS_BIN="$PWD/bin/yars" ./bin/yars_json_parse_all
+
       - name: Reference CSV regression check (braitenberg_logging.json)
         run: |
           cd build
