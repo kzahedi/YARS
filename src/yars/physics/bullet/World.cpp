@@ -77,6 +77,7 @@ World *World::reset()
 
 void World::step(double stepSize)
 {
+  // How often the solver goes over all joints and contacts within this step.
   // Read in every step, since it can change while the simulation runs.
   _world->getSolverInfo().m_numIterations = __YARS_GET_SOLVER_ITERATIONS;
   _world->stepSimulation(__YARS_GET_STEP_SIZE, 10, __YARS_GET_STEP_SIZE);

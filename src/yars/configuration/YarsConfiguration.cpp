@@ -95,6 +95,10 @@ void YarsConfiguration::init(int argc, char **argv)
   setReset(Data::instance()->current()->simulator()->autoReset());
   setUseVisualisation(Data::instance()->current()->screens()->hasVisible() & getUseVisualisation());
 
+  // Always printed: clients read this line through a pipe, and learn from it
+  // that YARS knows the commands for the solver iterations.
+  cout << "solver iterations " << __YARS_GET_SOLVER_ITERATIONS << endl;
+
   if (getUsePrintConfiguration() && Y_GET_DEBUG_LEVEL != YARS_FATAL)
   {
     __printConfiguration();
