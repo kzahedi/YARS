@@ -5,8 +5,6 @@
 #include <yars/configuration/data/DataActuator.h>
 #include <yars/types/RHDimension.h>
 
-#include <vector>
-
 class SceneGraphJointAxisVisualisationNode : public SceneGraphObjectNode
 {
   public:
@@ -15,9 +13,7 @@ class SceneGraphJointAxisVisualisationNode : public SceneGraphObjectNode
     void reset() { };
 
   private:
-    void __bottomCap(Ogre::ManualObject *manual);
-    void __topCap(Ogre::ManualObject *manual);
-    void __body(Ogre::ManualObject *manual);
+    void __axis(Ogre::ManualObject *manual);
     Ogre::Quaternion __calculateAxisX(P3D axis);
 
     DataActuator       *_data;

@@ -12,6 +12,7 @@ set(GUI_SOURCES SdlWindow.cpp
                 SceneGraphSphereNode.cpp
                 SceneGraphLightSourceNode.cpp
                 SceneGraphObjectNode.cpp
+                SceneGraphShapes.cpp
                 SceneGraphBoxNode.cpp
                 SceneGraphEnvironmentNode.cpp
                 SceneGraphTraceLineObject.cpp
