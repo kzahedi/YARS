@@ -1,6 +1,7 @@
 #ifndef __ROBOTCONTROLLER_HPP__
 #define __ROBOTCONTROLLER_HPP__
 
+#include <yars/defines/defaults.h>
 #include <yars/defines/types.h>
 #include <yars/rc/RobotControllerParameter.hpp>
 #include <yars/types/NameDimensionDomain.hpp>
@@ -94,8 +95,8 @@ public:
     return iterations >= MIN_SOLVER_ITERATIONS && iterations <= MAX_SOLVER_ITERATIONS;
   }
 
-  static constexpr int MIN_SOLVER_ITERATIONS = 1;
-  static constexpr int MAX_SOLVER_ITERATIONS = 10000;
+  static constexpr int MIN_SOLVER_ITERATIONS = MINIMAL_SOLVER_ITERATIONS;
+  static constexpr int MAX_SOLVER_ITERATIONS = MAXIMAL_SOLVER_ITERATIONS;
 
   /**
      * \todo check this function

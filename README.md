@@ -25,6 +25,7 @@ Simulations are described by JSON files (examples in [`xml/`](xml/)):
 The format supports comments, `$include` composition, native JSON
 types, and ships with a JSON Schema for live validation in VS Code.
 **Full format documentation: [docs/JSON_Format.md](docs/JSON_Format.md).**
+How to talk to a running YARS: [docs/Communication.md](docs/Communication.md).
 
 ```bash
 ./bin/yars --xml xml/braitenberg.json                 # run a simulation
