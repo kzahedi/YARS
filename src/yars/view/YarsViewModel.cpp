@@ -20,6 +20,9 @@ static const int MAX_PICTURES_PER_SECOND = 60;
 // client. The window still has to follow the mouse, so it shows the last state.
 static const std::chrono::milliseconds LONGEST_WAIT(50);
 
+// So long the simulation may take for its last step after the window is closed.
+static const std::chrono::seconds LONGEST_END(2);
+
 YarsViewModel::YarsViewModel()
 {
   _drawFequency = 1;
@@ -28,6 +31,7 @@ YarsViewModel::YarsViewModel()
   _sync = false;
   _syncedStep = false;
   _toggleAsked = false;
+  _simulationWaits = false;
   _toggleVideo = false;
   _timeStamp = 0;
   _first = -1;
@@ -186,6 +190,7 @@ void YarsViewModel::run()
   using Clock = std::chrono::steady_clock;
   const auto pause = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / MAX_PICTURES_PER_SECOND));
   auto next = Clock::now();
+  auto asked = Clock::time_point::max(); // when YARS was asked to end
 
   ViewCopy::use(true);
 
@@ -211,6 +216,19 @@ void YarsViewModel::run()
       // A late picture does not make the next ones hurry.
       next = std::max(next + pause, Clock::now());
       std::this_thread::sleep_until(next);
+    }
+
+    // A controller can wait for ever for a client that says nothing. Then the
+    // simulation does not come to its end, and YARS would stay without a window.
+    // While a step is calculated, there is no copy.
+    if (!__YARS_GET_EXIT)
+      asked = Clock::time_point::max();
+    else if (asked == Clock::time_point::max())
+      asked = Clock::now();
+    else if (Clock::now() - asked > LONGEST_END && ViewCopy::renew(std::chrono::milliseconds(0)))
+    {
+      _simulationWaits = true;
+      break;
     }
 
     // Note: GUI does NOT auto-exit based on step count.

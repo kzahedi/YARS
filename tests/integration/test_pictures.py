@@ -13,10 +13,13 @@ skips its tests.
 import json
 import math
 import os
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import zlib
 from collections import Counter
@@ -153,7 +156,7 @@ def vehicle():
 def run(folder, scene, *options, **probe):
     """YARS with this scene, in this folder. Gives the exit code, None if it had to be stopped, and what it said."""
     (folder / "scene.json").write_text(json.dumps(scene))
-    for name in ("plugins.cfg", "resources.cfg", "materials", "fonts", "meshes"):  # YARS looks for them here
+    for name in ("plugins.cfg", "resources.cfg", "materials", "fonts", "meshes", "lib"):  # YARS looks for them here
         (folder / name).symlink_to(BUILD / name)
     environment = dict(os.environ, SDL_MAC_BACKGROUND_APP="1")  # do not take the keyboard from the person who works here
     if probe:
@@ -294,6 +297,40 @@ class Viewing(Visible):
 
     def test_closing_the_window_ends_yars(self):
         self.assertEqual(self.code, 0, "still running" if self.code is None else self.said)
+
+
+@unittest.skipUnless(PROBE.is_file(), "no probe")
+class ClosingWhileAClientIsSilent(Visible):
+
+    def test_it_ends_yars(self):
+        data = json.loads((ROOT / "xml" / "braitenberg_controller_tcpip.json").read_text())
+        with socket.socket() as free:  # a port that nobody uses
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        for parameter in data["yars"]["robots"][0]["controller"]["parameter"]:
+            if parameter["name"] == "port":
+                parameter["value"] = port
+        connected = []
+
+        def connect():
+            for _ in range(100):
+                try:
+                    connected.append(socket.create_connection(("127.0.0.1", port)))
+                    return
+                except OSError:
+                    time.sleep(0.1)
+
+        client = threading.Thread(target=connect)
+        client.start()
+        try:
+            code, said = run(self.folder, data, close=3)
+        finally:
+            client.join()
+            for connection in connected:
+                connection.close()
+        self.assertEqual(len(connected), 1, said)
+        self.assertEqual(code, 0, "still running" if code is None else said)
+        self.assertIn("closed while a controller waited", said)
 
 
 if __name__ == "__main__":

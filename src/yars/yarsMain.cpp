@@ -44,6 +44,12 @@ int mainFunction(int argc, char **argv)
 
     yvm->run();
 
+    if (yvm->simulationWaits())
+    {
+      cerr << "The window was closed while a controller waited for its client. YARS ends without it." << endl;
+      exit(0); // as after Ctrl-C
+    }
+
     pThread.join();
 
     // Now that the physics thread has finished and the GUI thread

@@ -23,6 +23,8 @@ class YarsViewModel
 
     void quit();
     void run();
+    /** After run(): the window was closed, but the simulation still waits for a client. */
+    bool simulationWaits() const { return _simulationWaits; }
     void synched();
     void toggleShadows();
     void toggleCaptureVideo();
@@ -44,6 +46,7 @@ class YarsViewModel
     std::atomic<bool>       _syncedStep;
     std::atomic<bool>       _toggleAsked;
     bool                    _toggleVideo;
+    bool                    _simulationWaits;
     OgreHandler            *_ogreHandler;
     SDL_Event               _event;
     unsigned long           _timeStamp;
