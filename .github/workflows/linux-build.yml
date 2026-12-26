@@ -353,6 +353,18 @@ jobs:
             > yars-capture-ffprobe.txt 2>&1
           head -40 yars-capture-ffprobe.txt
 
+      # Reports only, for now: these tests have never run with llvmpipe. Once
+      # they have passed here, take continue-on-error away.
+      - name: Picture tests (xvfb + llvmpipe, warn-only)
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          LD_LIBRARY_PATH: ${{ env.OGRE_INSTALL_PREFIX }}/lib:${{ env.BULLET_INSTALL_PREFIX }}/lib
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1280x720x24" \
+            cmake --build build --target test_pictures 2>&1 | tee linux-audit-logs/pictures.log
+
       - name: Upload audit artifacts
         if: always()
         uses: actions/upload-artifact@v7
