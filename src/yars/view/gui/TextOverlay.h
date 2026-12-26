@@ -37,6 +37,12 @@ public:
   void removeTextBox(const std::string &ID);
   void setCaption(const std::string &ID, const Ogre::DisplayString &text);
   void setPosition(const std::string &ID, Ogre::Real x, Ogre::Real y);
+  // The text ends at its x position instead of beginning there.
+  void alignRight(const std::string &ID);
+  // Makes a font of the same kind whose lines are so many pixels high and
+  // returns its name. Letters that are drawn in another size and then scaled
+  // have rough edges.
+  static std::string fontOfHeight(const std::string &fontname, int charheight);
   Ogre::ColourValue getColour(unsigned char ID, float Value);
 
   Ogre::Real getWidth(const std::string &ID);

@@ -347,7 +347,7 @@ void SdlWindow::handleEvent(SDL_Event &event)
       const Ogre::Real aspectRatio = Ogre::Real(_viewport->getActualWidth()) / Ogre::Real(_viewport->getActualHeight());
       _camera->setAspectRatio(aspectRatio);
 
-      Ogre::Real x = _viewport->getActualWidth() - 140;
+      Ogre::Real x = _viewport->getActualWidth() - 10;
       Ogre::Real y = 10;
       if (_index == 0 && _textOverlay)
         _textOverlay->setPosition(_legendString, x, y);
@@ -598,13 +598,22 @@ void SdlWindow::__applyCameraOrientation()
   _cameraNode->setOrientation(qYaw * qPitch);
 }
 
+// The name of the simulator shall be readable without drawing attention.
+static const int   LEGEND_HEIGHT  = 14;
+static const float LEGEND_OPACITY = 0.55f;
+
 void SdlWindow::setupOSD()
 {
   if (_index != 0)
     return;
 
   Colour osdColour = _data->osdTimeFontColour();
-  string osdFont = _data->osdTimeFontName();
+  std::vector<std::string> fonts;
+  auto fontOfHeight = [&fonts](const std::string &name, int height) {
+    fonts.push_back(TextOverlay::fontOfHeight(name, height));
+    return fonts.back();
+  };
+  string osdFont = fontOfHeight(_data->osdTimeFontName(), _data->osdTimeFontSize());
   string fontsize;
 
   stringstream oss;
@@ -638,10 +647,10 @@ void SdlWindow::setupOSD()
   if (_index == 0 && _textOverlay)
     _textOverlay->addTextBox(_statsString, "", 10, 40, 100, 20,
                              Ogre::ColourValue(osdColour.red(), osdColour.green(), osdColour.blue(), osdColour.alpha()),
-                             osdFont, "16");
+                             fontOfHeight(_data->osdTimeFontName(), 16), "16");
 
   osdColour = _data->osdRobotFontColour();
-  osdFont = _data->osdRobotFontName();
+  osdFont = fontOfHeight(_data->osdRobotFontName(), _data->osdRobotFontSize());
   oss.str("");
   oss << _data->osdRobotFontSize();
   fontsize = oss.str();
@@ -654,22 +663,23 @@ void SdlWindow::setupOSD()
                              Ogre::ColourValue(osdColour.red(), osdColour.green(), osdColour.blue(), osdColour.alpha()),
                              osdFont, fontsize);
 
-  Ogre::Real x = _viewport->getActualWidth() - 140;
-  Ogre::Real y = 10;
   oss.str("");
   oss << "legend " << _index;
   _legendString = oss.str();
   if (_index == 0 && _textOverlay)
+  {
     _textOverlay->addTextBox(_legendString,
-                             "^0YARS, Zahedi", x, y, 15, 10,
-                             Ogre::ColourValue(75.0 / 255.0, 117.0 / 255.0, 148.0 / 255.0, 1.0f),
-                             "Legend", "24");
+                             "^0YARS, Zahedi", _viewport->getActualWidth() - 10, 10, 15, 10,
+                             Ogre::ColourValue(46.0 / 255.0, 72.0 / 255.0, 92.0 / 255.0, LEGEND_OPACITY),
+                             fontOfHeight("Legend", LEGEND_HEIGHT), std::to_string(LEGEND_HEIGHT));
+    _textOverlay->alignRight(_legendString);
+  }
 
   // Fix font materials: RTSS generates a bad technique (lighting=on, no texture)
   // for font materials. Remove it so the overlay falls back to the base technique
   // (lighting=off, alpha_blend, with font texture) which renders correctly.
   const std::string rtssScheme = Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME;
-  for (const std::string &fname : {"Time", "Robot", "Legend"}) {
+  for (const std::string &fname : fonts) {
     auto font = Ogre::FontManager::getSingleton().getByName(fname, "General");
     if (!font) continue;
     font->load();
