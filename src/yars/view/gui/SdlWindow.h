@@ -7,7 +7,6 @@
 #include <yars/view/gui/SceneGraph.h>
 #include <yars/view/gui/TextOverlay.h>
 #include <yars/view/gui/OgreHandler.h>
-#include <yars/view/gui/GuiMutex.h>
 
 #include <OGRE/Ogre.h>
 #include <SDL2/SDL.h>
@@ -42,7 +41,6 @@ public:
     bool closed();
     void close();
 
-    void captureVideo();
 #ifdef USE_CAPTURE_VIDEO
     bool captureRunning();
     void startCaptureVideo();

@@ -3,7 +3,6 @@
 #include <yars/configuration/data/Data.h>
 #include <yars/configuration/data/ViewCopy.h>
 #include <yars/configuration/YarsConfiguration.h>
-#include <yars/view/gui/GuiMutex.h>
 #include <yars/util/Timer.h>
 
 #include <OGRE/Ogre.h>
@@ -168,6 +167,7 @@ void YarsViewModel::createNewWindow()
   {
     _sync = true;
     _syncedStep = true;
+    _ogreHandler->setRecording(true);
   }
 #endif // USE_CAPTURE_VIDEO
   wm->wait();
@@ -197,12 +197,6 @@ void YarsViewModel::run()
       {
         if (_toggleAsked.exchange(false)) __toggleCaptureVideo();
         visualiseScene();
-#ifdef USE_CAPTURE_VIDEO
-        if (_toggleVideo == true)
-        {
-          for (auto &i : _windowManager) i->captureVideo();
-        }
-#endif // USE_CAPTURE_VIDEO
         _syncedStep = false;
       }
       else
@@ -274,6 +268,8 @@ void YarsViewModel::toggleCaptureVideo()
 void YarsViewModel::__toggleCaptureVideo()
 {
   _toggleVideo = !_toggleVideo;
+  if (_ogreHandler != NULL)
+    _ogreHandler->setRecording(_toggleVideo);
 
 #if USE_CAPTURE_VIDEO
   if (_toggleVideo == true)

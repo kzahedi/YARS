@@ -1100,7 +1100,7 @@ void SdlWindow::__drawAgain()
   {
     try
     {
-      _ogreHandler->root()->renderOneFrame();
+      _ogreHandler->root()->renderOneFrame(0); // the same step, so the clouds stay
       return;
     }
     catch (const std::exception &)
@@ -1122,11 +1122,6 @@ void SdlWindow::__captureImageFrame()
   } catch (const std::exception& e) {
     std::cerr << "FRAME CAPTURE ERROR: " << e.what() << std::endl;
   }
-}
-
-// step() saves the pictures. After it, the backbuffer holds an older one.
-void SdlWindow::captureVideo()
-{
 }
 
 #ifdef USE_CAPTURE_VIDEO
