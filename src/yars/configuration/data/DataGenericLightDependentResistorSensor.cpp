@@ -65,7 +65,7 @@ void DataGenericLightDependentResistorSensor::add(DataParseElement *element)
   if(element->closing(YARS_STRING_GENERIC_LDR_SENSOR))
   {
     current = parent;
-    _n = NoiseFactory::create(_noise.get());
+    __setMapping();
   }
   if(element->opening(YARS_STRING_GENERIC_LDR_SENSOR))
   {
@@ -151,7 +151,8 @@ void DataGenericLightDependentResistorSensor::_resetTo(const DataSensor *sensor)
   _openingAngle  = other->opening();
   // deep copy: aliasing another sensor's noise would double-free
   _noise.reset(other->noise() ? other->noise()->copy() : nullptr);
-  _filter        = other->filter();
+  delete _filter;
+  _filter = other->filter() ? other->filter()->copy() : nullptr;
   _mapping       = other->mapping();
   _colour        = other->colour();
 }

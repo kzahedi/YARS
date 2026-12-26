@@ -5,6 +5,8 @@
 #include <yars/configuration/data/DataNoise.h>
 #include <yars/configuration/data/DataFilter.h>
 
+#include <vector>
+
 #include <yars/types/Domain.h>
 
 # define YARS_STRING_GENERIC_OBJECT_VELOCITY_SENSOR            (char*)"ov"
@@ -59,13 +61,13 @@ class DataObjectVelocitySensor : public DataSensor
     void _resetTo(const DataSensor *sensor);
 
   private:
-    bool            _x;
-    bool            _y;
-    bool            _z;
+    bool            _x = false;
+    bool            _y = false;
+    bool            _z = false;
     bool            _global;
-    int             _dimension;
+    int             _dimension = 0;
 
-    double*          _value;
+    std::vector<double> _value;
     pthread_mutex_t _mutex = PTHREAD_MUTEX_INITIALIZER;
 };
 

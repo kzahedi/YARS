@@ -52,7 +52,6 @@ DataGenericOrientationSensor::DataGenericOrientationSensor(DataNode* parent)
 DataGenericOrientationSensor::~DataGenericOrientationSensor()
 {
   YM_CLOSE;
-  delete _value;
 }
 
 
@@ -60,7 +59,7 @@ void DataGenericOrientationSensor::add(DataParseElement *element)
 {
   if(element->closing(YARS_STRING_GENERIC_ORIENTATION_SENSOR))
   {
-    _value  = new double[_dimension];
+    _value.assign(_dimension, 0.0);
     current = parent;
   }
   if(element->opening(YARS_STRING_GENERIC_ORIENTATION_SENSOR))
@@ -164,7 +163,7 @@ DataGenericOrientationSensor* DataGenericOrientationSensor::_copy()
   copy->_z = _z;
   copy->_dimension = _dimension;
   copy->_useDegree = _useDegree;
-  copy->_value = new double[_dimension];
+  copy->_value.assign(_dimension, 0.0);
   return copy;
 }
 
@@ -206,7 +205,8 @@ void DataGenericOrientationSensor::_resetTo(const DataSensor *sensor)
   _mapping = other->mapping();
   // deep copy: aliasing another sensor's noise would double-free
   _noise.reset(other->noise() ? other->noise()->copy() : nullptr);
-  _filter = other->filter();
+  delete _filter;
+  _filter = other->filter() ? other->filter()->copy() : nullptr;
   _x = other->x();
   _y = other->y();
   _z = other->z();

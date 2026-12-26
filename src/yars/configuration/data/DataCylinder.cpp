@@ -129,7 +129,8 @@ void DataCylinder::_resetTo(const DataObject *other)
   _dimension = cylinder->dimension();
   _visualise = cylinder->visualise();
   _pose = cylinder->pose();
-  _physics = cylinder->physics();
+  delete _physics;
+  _physics = cylinder->physics()->copy();
 }
 
 string DataCylinder::texture(int index)
