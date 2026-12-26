@@ -443,7 +443,18 @@ material YARS/DuskSky
       texture_unit
       {
         texture dusk.jpg
-        scroll_anim 0.02 0
+        scroll_anim 0.006 0
+      }
+      // Haze and the last light at the horizon. It lies once over the whole
+      // dome: there the coordinates of setSkyDome(20, 10) reach from -2.78 to
+      // 2.78 and from -1.78 to 3.78.
+      texture_unit
+      {
+        texture dusk-horizon.png
+        tex_address_mode clamp
+        scale 5.56 5.56
+        scroll 0.0899 -0.0899
+        colour_op_ex blend_texture_alpha src_texture src_current
       }
     }
   }
