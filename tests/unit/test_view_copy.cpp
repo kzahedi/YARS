@@ -153,14 +153,14 @@ TEST_F(ViewCopyTest, ATraceIsWhereItsObjectIs)
   line->update();
   moveTo(2); // the simulation adds the point of this step later
   EXPECT_TRUE(ViewCopy::renew(0ms));
-  const double before = line->position().x;
-  line->update();
-  const double after = line->position().x;
-  ASSERT_NE(before, after);
-
   ViewCopy::use(true);
-  EXPECT_EQ(line->position().x, after);
+  const double seen = line->position().x;
   EXPECT_EQ(line->size(), 1u);
+  ViewCopy::use(false);
+
+  EXPECT_NE(line->position().x, seen);
+  line->update();
+  EXPECT_EQ(line->position().x, seen);
 }
 
 // Otherwise a line would lead from the end of the last run to the new start.
