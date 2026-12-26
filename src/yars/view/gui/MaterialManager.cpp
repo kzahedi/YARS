@@ -172,7 +172,12 @@ void MaterialManager::_createRTSSTechnique(Ogre::MaterialPtr material) {
     Ogre::Pass *first = material->getNumTechniques() > 0 && material->getTechnique(0)->getNumPasses() > 0
                           ? material->getTechnique(0)->getPass(0) : nullptr;
     Ogre::TextureUnitState *relief = first ? first->getTextureUnitState("normal_map") : nullptr;
-    if (relief) Ogre::RTShader::ShaderGenerator::_markNonFFP(relief);
+    if (relief) {
+        Ogre::RTShader::ShaderGenerator::_markNonFFP(relief);
+        // Otherwise it has no technique yet that could be a source, and would
+        // later get its shaders on demand, without the relief.
+        material->compile();
+    }
     bool ok = _shaderGenerator->createShaderBasedTechnique(
         *material,
         Ogre::MaterialManager::DEFAULT_SCHEME_NAME,

@@ -19,6 +19,10 @@
 #define vec3_splat(v)  vec3(v)
 #define vec4_splat(v)  vec4(v)
 
+// Matrices from rows or columns, needed for relief (SGXLib_NormalMap).
+mat3 mtxFromRows(vec3 a, vec3 b, vec3 c) { return transpose(mat3(a, b, c)); }
+mat3 mtxFromCols(vec3 a, vec3 b, vec3 c) { return mat3(a, b, c); }
+
 // Explicit-width float aliases used by upstream Ogre's RTSS-generated
 // shaders (added post-v14.4.1). GLSL core profile uses plain float/vecN.
 #define float32_t float
