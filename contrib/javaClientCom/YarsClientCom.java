@@ -98,6 +98,22 @@ public class YarsClientCom
     _socket.sendString("QUIT");
   }
 
+  /** \brief How often the solver goes over all joints and contacts within one
+   * physics step, from the next physics step on. YARS ends with a message if
+   * the number is not from 1 to 10000.
+   */
+  public void setSolverIterations(int solverIterations)
+  {
+    _socket.sendString("SET SOLVER ITERATIONS");
+    _socket.sendInteger(solverIterations);
+  }
+
+  public int getSolverIterations() throws CommunicationException
+  {
+    _socket.sendString("GET SOLVER ITERATIONS");
+    return _socket.receiveInteger();
+  }
+
   public int numberOfSensors()
   {
     return _sensors.size();
@@ -396,7 +412,10 @@ public class YarsClientCom
   {
     StringTokenizer st = new StringTokenizer(s, " ");
     st.nextToken();
-    e.dimension = Integer.parseInt(st.nextToken().trim());
+    // YARS says the dimension of a sensor a second time, with the first domain
+    // right behind the number: "DIMENSION 1INTERNAL DOMAIN 0 0.5"
+    e.dimension = Integer.parseInt(st.nextToken().replaceFirst("[^0-9].*", ""));
+    e.values.clear();
     for(int i = 0; i < e.dimension; i++)
     {
       e.values.add(new Double(0.0));
