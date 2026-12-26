@@ -1,16 +1,9 @@
 package org.yars.communication;
 
-import java.io.BufferedReader;
-import java.io.DataOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.BindException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.UnknownHostException;
 import java.util.Vector;
 
 
@@ -20,42 +13,49 @@ import java.util.Vector;
 public class LowLevelSocketCommunication
 {
 
-  private String       _host         = "localhost";
-  private String       _addrString   = null;
-  private InetAddress  _inetAddr     = null;
-  private InputStream  _in           = null;
-  private OutputStream _out          = null;
-  private ServerSocket _serverSocket = null;
-  private Socket       _clientSocket = null;
+  private DataInputStream _in           = null;
+  private OutputStream    _out          = null;
+  private Socket          _clientSocket = null;
 
-  /** \brief The function to open a port to YARS 
-   * \todo Throw Exception
+  /** \brief The function to open a port to YARS. See isConnected() whether it worked.
    */
-  public void connect(String host, int port) // throws YarsSocketException
+  public void connect(String host, int port)
   {
+    close();
     try
     {
-      _inetAddr = InetAddress.getByName(_host);
-    }
-    catch (UnknownHostException e)
-    {
-      System.out.println("CLIENT: host " + _host + " unknown");
-    }
-    System.out.println("CLIENT: Trying to connect to " + _inetAddr + ":" + port);
-    try
-    {
-      _clientSocket = new Socket(_host, port);
-      System.out.println("CLIENT: clientSocket: " + _clientSocket.toString());
-      _in  = _clientSocket.getInputStream();
+      _clientSocket = new Socket(host, port);
+      _clientSocket.setTcpNoDelay(true);
+      _in  = new DataInputStream(_clientSocket.getInputStream());
       _out = _clientSocket.getOutputStream();
     }
     catch (IOException e)
     {
-      _in = null;
-      _out = null;
-      System.out.println("CLIENT: couldnt open socket");
-      return;
+      close();
     }
+  }
+
+  public boolean isConnected()
+  {
+    return _clientSocket != null;
+  }
+
+  public void close()
+  {
+    if(_clientSocket != null)
+    {
+      try
+      {
+        _clientSocket.close();
+      }
+      catch (IOException e)
+      {
+        // Nothing is lost: everything has been sent.
+      }
+    }
+    _clientSocket = null;
+    _in  = null;
+    _out = null;
   }
 
   public void sendString(String s)
@@ -121,119 +121,70 @@ public class LowLevelSocketCommunication
     return b.doubleVector();
   }
   
+  /** \brief If YARS is gone this does nothing, the next receive says it. */
   private void __send(Buffer b)
   {
+    if(_out == null)
+    {
+      return;
+    }
     try
     {
       _out.write(b.bytes(), 0, b.size() + 1);
     }
     catch(IOException e)
     {
-      e.printStackTrace();
+      close();
     }
   }
 
-  private void __printBytes(byte c)
+  private Buffer __receive() throws CommunicationException
   {
-    for(int i = 0; i < 8; i++)
+    if(_in == null)
     {
-      if((((byte)(c >> i)) & (byte)(0x01))  == 1)
-      {
-        System.out.print("1");
-      }
-      else
-      {
-        System.out.print("0");
-      }
+      throw new CommunicationException("There is no connection to YARS");
     }
-    System.out.println();
-  }
-
-
-  private Buffer __receive()
-  {
-    int size = -1;
-    Buffer b = null;
     try
     {
-      byte[] bb = new byte[1];
-      _in.read(bb, 0, 1);
-      byte label = bb[0];
-      b = new Buffer((char)label);
-      switch(label)
+      Buffer b = new Buffer((char)_in.readByte());
+      switch(b.label())
       {
         case Buffer.INTEGER:
-          __read(b, 4);
+          __read(b, 1, 4);
           break;
         case Buffer.DOUBLE:
-          System.out.println("Receiving double");
-          __read(b, 8);
-          for(int i = 0; i < b.size(); i++)
-          {
-            __printBytes(b.elementAt(i));
-          }
-         break;
+          __read(b, 1, 8);
+          break;
         case Buffer.STRING:
-          size = __readInt();
-          __read(b, size);
+          __read(b, __readInt(), 1);
           break;
         case Buffer.INTEGER_VECTOR:
-          size = __readInt();
-          __read(b, size * 4); /** \todo get 4 from handshake? */
+          __read(b, __readInt(), 4); /** \todo get 4 from handshake? */
           break;
         case Buffer.DOUBLE_VECTOR:
-          size = __readInt();
-          __read(b, size * 8); /** \todo get 8 from handshake? */
+          __read(b, __readInt(), 8); /** \todo get 8 from handshake? */
           break;
+        default:
+          throw new CommunicationException("YARS sent the unknown type " + (int)b.label());
       }
+      return b;
     }
     catch(IOException e)
     {
-      e.printStackTrace();
+      close();
+      throw new CommunicationException("YARS closed the connection");
     }
-    return b;
   }
 
-
-  private void __read(Buffer b, int numberOfBytes)
+  private void __read(Buffer b, int numberOfValues, int size) throws IOException
   {
-    byte[] bytes = new byte[numberOfBytes];
-    try
-    {
-      _in.read(bytes, 0, numberOfBytes);
-    }
-    catch(IOException e)
-    {
-      e.printStackTrace();
-    }
+    byte[] bytes = new byte[numberOfValues * size];
+    _in.readFully(bytes);
     b.add(bytes);
   }
 
-  private int __readInt()
+  private int __readInt() throws IOException
   {
-    byte[] b = new byte[4];
-    try
-    {
-      _in.read(b, 0, 4);
-    }
-    catch (IOException e)
-    {
-      e.printStackTrace();
-    }
-    return __bytesToInt(b);
+    return Integer.reverseBytes(_in.readInt()); // the lowest byte comes first
   }
-
-  private int __bytesToInt(byte[] b)
-  {
-    int i = 0;
-    for(int n = 0; n < 4; n++)
-    {
-      i |= (b[n] << (n * 8));
-    }
-    return i;
-  }
-
-
-
 }
-

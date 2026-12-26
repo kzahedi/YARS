@@ -1,10 +1,24 @@
 package org.yars.communication;
 
-import java.util.Vector;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.util.StringTokenizer;
+import java.util.Vector;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class YarsClientCom
 {
+  private static final Pattern PORT          = Pattern.compile("--> port (\\d+) opened");
+  private static final int     NO_PORT       = -1;
+  // YARS says a moment before it listens that a port is open, if it is an older one
+  private static final int     CONNECT_TRIES = 500;
+  private static final int     CONNECT_PAUSE = 10; // milliseconds
+
   private LowLevelSocketCommunication _socket       = null;
   private Vector <Sensor>             _sensors      = null;
   private Vector <Motor>              _motors       = null;
@@ -14,6 +28,8 @@ public class YarsClientCom
   private boolean                     _ok           = true;
   private boolean                     _reset        = true;
   private boolean                     _end          = true;
+  private boolean                     _resetSent    = false;
+  private BlockingQueue <Integer>     _ports        = null; // null if only the caller knows them
 
   public YarsClientCom()
   { }
@@ -28,10 +44,31 @@ public class YarsClientCom
     connect("localhost", port);
   }
 
+  /** \brief Connects to a YARS that runs already.
+   *
+   * YARS opens a new port with each reset, and here only the caller can know
+   * its number: the first update() after sendReset() closes the connection and
+   * throws. Then call connect again with the port that YARS has printed.
+   */
   public void connect(String hostname, int port) throws CommunicationException
   {
-    _socket = new LowLevelSocketCommunication();
-    _socket.connect(hostname, port);
+    _ports = null;
+    __open(hostname, port, 1);
+    __configuration();
+    __printData();
+  }
+
+  /** \brief Connects to a YARS that this program has started, after a reset as well.
+   *
+   * Prints what YARS prints and looks for the ports in it.
+   *
+   * \param output what YARS prints, Process.getInputStream()
+   */
+  public void connect(InputStream output) throws CommunicationException
+  {
+    _ports = new LinkedBlockingQueue<Integer>();
+    __readOutput(output, _ports);
+    __openNextPort();
     __configuration();
     __printData();
   }
@@ -66,9 +103,17 @@ public class YarsClientCom
     return _sensors.elementAt(sensorIndex).mappedDomains.elementAt(valueIndex);
   }
 
+  /** \brief Sends the values of the motors and receives those of the sensors.
+   *
+   * After sendReset() YARS starts the robots again in between.
+   */
   public void update() throws CommunicationException
   {
     __sendMotorCommands();
+    if(_resetSent)
+    {
+      __connectAgain();
+    }
     // __checkStatus();
     __receiveSensorValues();
   }
@@ -91,11 +136,13 @@ public class YarsClientCom
   public void sendReset()
   {
     _socket.sendString("RESET");
+    _resetSent = true;
   }
 
   public void sendQuit()
   {
     _socket.sendString("QUIT");
+    _socket.close();
   }
 
   /** \brief How often the solver goes over all joints and contacts within one
@@ -149,6 +196,96 @@ public class YarsClientCom
   //**********************************************************************
   // COMMUNICATION FUNCTIONS
   //**********************************************************************
+
+  private void __open(String hostname, int port, int tries) throws CommunicationException
+  {
+    if(_socket != null)
+    {
+      _socket.close();
+    }
+    _socket    = new LowLevelSocketCommunication();
+    _resetSent = false;
+    _socket.connect(hostname, port);
+    for(int i = 1; i < tries && !_socket.isConnected(); i++)
+    {
+      try
+      {
+        Thread.sleep(CONNECT_PAUSE);
+      }
+      catch(InterruptedException e)
+      {
+        Thread.currentThread().interrupt();
+        break;
+      }
+      _socket.connect(hostname, port);
+    }
+    if(!_socket.isConnected())
+    {
+      throw new CommunicationException("Cannot connect to YARS at port " + port + " of " + hostname);
+    }
+  }
+
+  private void __openNextPort() throws CommunicationException
+  {
+    int port = NO_PORT;
+    try
+    {
+      port = _ports.take();
+    }
+    catch(InterruptedException e)
+    {
+      Thread.currentThread().interrupt();
+    }
+    if(port == NO_PORT)
+    {
+      _ports.add(NO_PORT); // it stays like this
+      throw new CommunicationException("YARS ended before it opened a port");
+    }
+    __open("localhost", port, CONNECT_TRIES);
+  }
+
+  /** \brief After RESET and the values of the motors YARS closes the connection
+   * and waits at a new port. The robot is the same, so its configuration as well.
+   */
+  private void __connectAgain() throws CommunicationException
+  {
+    _socket.close();
+    if(_ports == null)
+    {
+      throw new CommunicationException("After a reset YARS waits at a new port and prints its number. Call connect with it.");
+    }
+    __openNextPort();
+  }
+
+  private static void __readOutput(final InputStream output, final BlockingQueue<Integer> ports)
+  {
+    Thread reader = new Thread()
+    {
+      public void run()
+      {
+        try
+        {
+          BufferedReader lines = new BufferedReader(new InputStreamReader(output));
+          for(String line = lines.readLine(); line != null; line = lines.readLine())
+          {
+            System.out.println(line);
+            Matcher m = PORT.matcher(line);
+            if(m.find())
+            {
+              ports.add(Integer.parseInt(m.group(1)));
+            }
+          }
+        }
+        catch(IOException e)
+        {
+          // YARS has ended
+        }
+        ports.add(NO_PORT);
+      }
+    };
+    reader.setDaemon(true);
+    reader.start();
+  }
 
   private void __sendMotorCommands() throws CommunicationException
   {
