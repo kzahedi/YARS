@@ -57,13 +57,16 @@ class YarsNamedPipeCom
     void getJointMappedDomain(Domain  *d, int jointIndex,  int valueIndex = 0);
     void getSensorMappedDomain(Domain *d, int sensorIndex, int valueIndex = 0);
 
-    void update(); // send & receive
+    // Sends the values of the joints and receives those of the sensors. After
+    // sendReset() it also waits until YARS has started the robots again and
+    // opens the new pipes.
+    void update();
 
     int  sizeOfInt();
     int  sizeOfDouble();
 
-    bool end();
-    bool reset();
+    bool end();   // sendQuit() was called
+    bool reset(); // sendReset() was called, but not yet update()
 
     void sendReset();
     void sendQuit();

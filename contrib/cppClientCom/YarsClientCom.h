@@ -6,6 +6,7 @@
 
 #include <string>
 #include <exception>
+#include <functional>
 #include <iostream>
 #include <fstream>
 
@@ -64,12 +65,23 @@ class Sensor : public Entity
 class Actuator : public Entity
 { };
 
+class YarsProgram;
+
+// If something goes wrong with the connection, all functions that talk to YARS
+// end the program with a message, or throw a YarsClientComException, see
+// throwException.
 class YarsClientCom
 {
   public:
     YarsClientCom();
 
+    // Connects to a YARS that runs already. YARS opens a new port with each
+    // reset, and here only the caller can know its number: the first update()
+    // after sendReset() closes the connection and throws. Then call init again
+    // with the port that YARS has printed.
     void init(const string host="localhost", const int port=9500);
+
+    // Starts YARS and connects to it, after a reset as well.
     void init(string workingDirectory, string xmlFile, string path="");
 
     unsigned int getActuatorDimension(int)          noexcept(false);
@@ -87,13 +99,15 @@ class YarsClientCom
 
     void sendMessage(string) noexcept(false);
 
-    void update() noexcept(false); // send & receive
+    // Sends the values of the actuators and receives those of the sensors. After
+    // sendReset() YARS starts the robots again in between.
+    void update() noexcept(false);
 
     int  sizeOfInt();
     int  sizeOfDouble();
 
-    bool end();
-    bool reset();
+    bool end();   // sendQuit() was called
+    bool reset(); // sendReset() was called, but not yet update()
 
     void sendReset() noexcept(false);
     void sendQuit() noexcept(false);
@@ -133,16 +147,19 @@ class YarsClientCom
     void __setDomain(string s, std::vector<Domain> *d);
     void __setDimension(string s, Entity *e);
 
-    void __openYars();
+    void __talk(const std::function<void()> &f);
+    void __fail(const string &message);
+    void __connectToProgram();
+    void __connectAgain();
 
-    FILE*                 _yarsFD;
+    YarsProgram*          _yars; // NULL if it was not started here
     Socket                _socket;
     bool                  _end;
     bool                  _reset;
     int                   _port;
     int                   _sizeOfDouble;
     int                   _sizeOfInt;
-    pthread_t             _thread;
+    pthread_t             _thread; // reads what YARS prints
     std::vector<Actuator> _actuators;
     std::vector<Sensor>   _sensors;
     string                _name;
