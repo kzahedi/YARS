@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <yars/configuration/YarsConfiguration.h>
 #include <yars/configuration/data/DataRobotSimulationDescription.h>
 #include <yars/configuration/json/JsonParser.h>
 #include <yars/util/YarsErrorHandler.h>
@@ -47,6 +48,10 @@ class ConfigurationCheck : public ::testing::Test
   protected:
     void SetUp() override
     {
+      // Some examples plot. With a window YARS ends if there is no display to
+      // plot on, which is so on a build server.
+      _visualisation = __YARS_GET_USE_VISUALISATION;
+      __YARS_SET_USE_VISUALISATION(false);
       _folder = std::filesystem::path(::testing::TempDir()) /
                 (std::string("configuration-check-") +
                  ::testing::UnitTest::GetInstance()->current_test_info()->name());
@@ -54,7 +59,11 @@ class ConfigurationCheck : public ::testing::Test
       config = ordered_json::parse(COMPLETE);
     }
 
-    void TearDown() override { std::filesystem::remove_all(_folder); }
+    void TearDown() override
+    {
+      __YARS_SET_USE_VISUALISATION(_visualisation);
+      std::filesystem::remove_all(_folder);
+    }
 
     ordered_json &at(const std::string &place)
     {
@@ -103,6 +112,7 @@ class ConfigurationCheck : public ::testing::Test
 
   private:
     std::filesystem::path _folder;
+    bool _visualisation = true;
 };
 
 } // namespace
