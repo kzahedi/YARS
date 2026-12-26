@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iostream>
+#include <stdexcept>
 #include <unistd.h>
 
 #include <yars/configuration/data/Data.h>
@@ -78,6 +80,8 @@ SdlWindow::SdlWindow(int index)
       _added(false)
 {
   _index = index;
+  _sdlWindow = NULL;
+  _glContext = NULL;
   _windowConfiguration = new WindowConfiguration(index);
   _cameraMan = new CameraMan(_windowConfiguration);
   _data = Data::instance()->current()->screens()->screen(index);
@@ -104,7 +108,19 @@ SdlWindow::SdlWindow(int index)
   _nextShadowMode = __SHADOWTYPE_TEXTURE_ADDITIVE + 1;
   _cameraVelocity = Ogre::Vector3::ZERO;
   _camAngularVelocity = 0.0;
-  __setupSDL();
+  try
+  {
+    __setupSDL();
+  }
+  catch (const std::exception &)
+  {
+    if (__willFilm())
+      std::cerr << "NOTHING IS RECORDED: there is no window, so no pictures and no video are saved." << std::endl;
+    if (_sdlWindow != NULL)
+      SDL_DestroyWindow(_sdlWindow);
+    throw; // the simulation goes on without a window
+  }
+  _nrOfWindows++;
   // __setScene();
 
   if (_windowConfiguration->useFollow) // start with following
@@ -416,6 +432,39 @@ bool SdlWindow::__willFilm()
 #endif // USE_CAPTURE_VIDEO
 }
 
+bool SdlWindow::__openWindow(int samples)
+{
+  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples > 0 ? 1 : 0);
+  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
+
+  // All pixels of a screen with a high resolution are used, unless pictures are
+  // saved: those have exactly the size that was asked for, from the first to the
+  // last one.
+  Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL;
+  if (!__willFilm())
+    flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+
+  const bool placed = __YARS_GET_USE_WINDOW_GEOMETRY;
+  _sdlWindow = SDL_CreateWindow(placed ? _windowConfiguration->name.c_str() : "YARS 3D Simulation",
+                                placed ? _windowConfiguration->geometry.x() : SDL_WINDOWPOS_CENTERED,
+                                placed ? _windowConfiguration->geometry.y() : SDL_WINDOWPOS_CENTERED,
+                                _windowConfiguration->geometry.width(),
+                                _windowConfiguration->geometry.height(),
+                                flags);
+  if (_sdlWindow == NULL)
+    return false;
+
+  _glContext = SDL_GL_CreateContext(_sdlWindow);
+  if (_glContext != NULL)
+    return true;
+
+  const string error = SDL_GetError();
+  SDL_DestroyWindow(_sdlWindow);
+  _sdlWindow = NULL;
+  SDL_SetError("%s", error.c_str());
+  return false;
+}
+
 void SdlWindow::__setupSDL()
 {
   SDL_Init(SDL_INIT_EVERYTHING);
@@ -428,73 +477,36 @@ void SdlWindow::__setupSDL()
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-  // Smooth edges. Ogre is asked for the same below.
-  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
-  SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, SAMPLES_PER_PIXEL);
 #ifdef __APPLE__
   // All windows show the same scene, so they need the same meshes and textures.
   SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, _index > 0 ? 1 : 0);
 #endif
 
-  // All pixels of a screen with a high resolution are used, unless pictures are
-  // saved: those have exactly the size that was asked for, from the first to the
-  // last one.
-  Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL;
-  if (!__willFilm())
-    flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
-
-  if (__YARS_GET_USE_WINDOW_GEOMETRY)
+  // Smooth edges, if the screen offers them. Ogre is asked for the same below.
+  int samples = SAMPLES_PER_PIXEL;
+  if (!__openWindow(samples))
   {
-    _sdlWindow = SDL_CreateWindow(_windowConfiguration->name.c_str(),
-                                  _windowConfiguration->geometry.x(),
-                                  _windowConfiguration->geometry.y(),
-                                  _windowConfiguration->geometry.width(),
-                                  _windowConfiguration->geometry.height(),
-                                  flags);
-  }
-  else
-  {
-    _sdlWindow = SDL_CreateWindow("YARS 3D Simulation",
-                                  SDL_WINDOWPOS_CENTERED,
-                                  SDL_WINDOWPOS_CENTERED,
-                                  _windowConfiguration->geometry.width(),
-                                  _windowConfiguration->geometry.height(),
-                                  flags);
+    std::cerr << "No smooth edges on this screen: " << SDL_GetError() << std::endl;
+    samples = 0;
+    if (!__openWindow(samples))
+      throw std::runtime_error(string("no window with OpenGL 3.3: ") + SDL_GetError());
   }
 
-  _nrOfWindows++;
-
-  if (_sdlWindow == NULL)
-  {
-    printf("SDL_CreateWindow failed: %s\n", SDL_GetError());
-    return;
-  }
-  else
-  {
-    // Make window visible and bring to front on macOS
-    SDL_ShowWindow(_sdlWindow);
-    SDL_RaiseWindow(_sdlWindow);
+  // Make window visible and bring to front on macOS
+  SDL_ShowWindow(_sdlWindow);
+  SDL_RaiseWindow(_sdlWindow);
 
 #ifdef __APPLE__
-    // macOS-specific: Request focus and make window key
-    SDL_SetWindowInputFocus(_sdlWindow);
+  // macOS-specific: Request focus and make window key
+  SDL_SetWindowInputFocus(_sdlWindow);
 #endif
 
-    // No SDL_UpdateWindowSurface here: it puts a software surface over the
-    // window, which hides everything OpenGL draws (black window on macOS).
+  // No SDL_UpdateWindowSurface here: it puts a software surface over the
+  // window, which hides everything OpenGL draws (black window on macOS).
 
-    // Mark window as visible immediately — SDL_WINDOWEVENT_SHOWN may never fire
-    // (e.g. on macOS the event queue may not deliver it before rendering starts)
-    _visible = true;
-  }
-
-  // Create OpenGL context for all platforms
-  _glContext = SDL_GL_CreateContext(_sdlWindow);
-  if (_glContext == NULL)
-  {
-    printf("SDL_GL_CreateContext failed: %s\n", SDL_GetError());
-    return;
-  }
+  // Mark window as visible immediately — SDL_WINDOWEVENT_SHOWN may never fire
+  // (e.g. on macOS the event queue may not deliver it before rendering starts)
+  _visible = true;
 
   // SDL_WarpMouse(800/2, 600/2);
   // SDL_WM_GrabInput(SDL_GRAB_OFF);
@@ -503,10 +515,7 @@ void SdlWindow::__setupSDL()
   SDL_SysWMinfo syswm_info;
   SDL_VERSION(&syswm_info.version);
   if (!SDL_GetWindowWMInfo(_sdlWindow, &syswm_info))
-  {
-    printf("SDL_GetWindowWMInfo failed.\n");
-    return;
-  }
+    throw std::runtime_error(string("SDL_GetWindowWMInfo failed: ") + SDL_GetError());
 
 #ifdef __APPLE__
   // I suspect triple buffering is on by default, which makes vsync pointless?
@@ -540,7 +549,7 @@ void SdlWindow::__setupSDL()
   params["currentGLContext"] = "true";
 #endif
 
-  params["FSAA"] = std::to_string(SAMPLES_PER_PIXEL);
+  params["FSAA"] = std::to_string(samples);
 
   // params["displayFrequency"] = 100;
 

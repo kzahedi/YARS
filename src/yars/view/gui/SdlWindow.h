@@ -53,6 +53,8 @@ public:
 private:
     void __osd();
     void __setupSDL();
+    /** False if the screen does not offer so many samples per pixel. */
+    bool __openWindow(int samples);
     // True if pictures or a video will be saved.
     bool __willFilm();
     // No longer visible and not drawn any more.
