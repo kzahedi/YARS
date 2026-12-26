@@ -1,0 +1,1721 @@
+{
+  "yars": {
+    "version": "0.8.41",
+    "simulator": {
+      "frequency": 500,
+      "solver": {
+        "iterations": 100
+      }
+    },
+    "screens": {
+      "screen": {
+        "name": "Humanoid",
+        "show": true,
+        "follow": true,
+        "resolution_name": "720p",
+        "camera": {
+          "position": {
+            "x": 2.9,
+            "y": 1.6,
+            "z": 1.45
+          },
+          "lookAt": {
+            "x": 0,
+            "y": 0,
+            "z": 0.95
+          }
+        },
+        "osd": {
+          "time": {
+            "colour": "#c4e4ec",
+            "font": "Time",
+            "size": 24
+          },
+          "robot": {
+            "colour": "#c4e4ec",
+            "font": "Robot",
+            "size": 24
+          }
+        }
+      },
+      "sky_name": "YARS/DuskSky",
+      "cameras": {
+        "orbit": {
+          "speed": 0.0,
+          "fromX": {
+            "p": 0.7,
+            "i": 0.0,
+            "d": 0.0
+          },
+          "fromY": {
+            "p": 0.7,
+            "i": 0.0,
+            "d": 0.0
+          },
+          "fromZ": {
+            "p": 0.0,
+            "i": 0.0,
+            "d": 0.0
+          },
+          "lookAtZ": {
+            "p": 0.0,
+            "i": 0.0,
+            "d": 0.0
+          }
+        }
+      },
+      "followables": {
+        "followable_name": "pelvis"
+      }
+    },
+    "environment": {
+      "name": "ground",
+      "ground": {
+        "visualisation": {
+          "texture_name": "YARS/PlateFloor"
+        }
+      }
+    },
+    "robots": [
+      {
+        "name": "humanoid",
+        "body": {
+          "selfCollide": true,
+          "box": [
+            {
+              "name": "pelvis",
+              "dimension": {
+                "width": 0.15,
+                "depth": 0.22,
+                "height": 0.13
+              },
+              "pose": {
+                "x": 0,
+                "y": 0,
+                "z": 1.015
+              },
+              "physics": {
+                "mass_kg": 7.0,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_Pelvis.mesh"
+              }
+            },
+            {
+              "name": "torso",
+              "dimension": {
+                "width": 0.18,
+                "depth": 0.3,
+                "height": 0.36
+              },
+              "pose": {
+                "x": 0,
+                "y": 0,
+                "z": 1.29
+              },
+              "physics": {
+                "mass_kg": 19.0,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_Torso.mesh"
+              }
+            },
+            {
+              "name": "left foot",
+              "dimension": {
+                "width": 0.25,
+                "depth": 0.095,
+                "height": 0.05
+              },
+              "pose": {
+                "x": 0.035,
+                "y": 0.1,
+                "z": 0.025
+              },
+              "physics": {
+                "mass_kg": 1.2,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftFoot.mesh"
+              }
+            },
+            {
+              "name": "left hand",
+              "dimension": {
+                "width": 0.085,
+                "depth": 0.035,
+                "height": 0.16
+              },
+              "pose": {
+                "x": 0,
+                "y": 0.235,
+                "z": 0.785
+              },
+              "physics": {
+                "mass_kg": 0.7,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftHand.mesh"
+              }
+            },
+            {
+              "name": "right foot",
+              "dimension": {
+                "width": 0.25,
+                "depth": 0.095,
+                "height": 0.05
+              },
+              "pose": {
+                "x": 0.035,
+                "y": -0.1,
+                "z": 0.025
+              },
+              "physics": {
+                "mass_kg": 1.2,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightFoot.mesh"
+              }
+            },
+            {
+              "name": "right hand",
+              "dimension": {
+                "width": 0.085,
+                "depth": 0.035,
+                "height": 0.16
+              },
+              "pose": {
+                "x": 0,
+                "y": -0.235,
+                "z": 0.785
+              },
+              "physics": {
+                "mass_kg": 0.7,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightHand.mesh"
+              }
+            }
+          ],
+          "capsule": [
+            {
+              "name": "head",
+              "dimension": {
+                "radius": 0.085,
+                "height": 0.05
+              },
+              "pose": {
+                "x": 0.01,
+                "y": 0,
+                "z": 1.63
+              },
+              "physics": {
+                "mass_kg": 3.2,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_Head.mesh"
+              }
+            },
+            {
+              "name": "left thigh",
+              "dimension": {
+                "radius": 0.065,
+                "height": 0.22
+              },
+              "pose": {
+                "x": 0,
+                "y": 0.1,
+                "z": 0.69
+              },
+              "physics": {
+                "mass_kg": 7.5,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftThigh.mesh"
+              }
+            },
+            {
+              "name": "left shin",
+              "dimension": {
+                "radius": 0.05,
+                "height": 0.28
+              },
+              "pose": {
+                "x": 0,
+                "y": 0.1,
+                "z": 0.3
+              },
+              "physics": {
+                "mass_kg": 4.3,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftShin.mesh"
+              }
+            },
+            {
+              "name": "left upper arm",
+              "dimension": {
+                "radius": 0.045,
+                "height": 0.17
+              },
+              "pose": {
+                "x": 0,
+                "y": 0.235,
+                "z": 1.27
+              },
+              "physics": {
+                "mass_kg": 1.7,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftUpperArm.mesh"
+              }
+            },
+            {
+              "name": "left forearm",
+              "dimension": {
+                "radius": 0.04,
+                "height": 0.17
+              },
+              "pose": {
+                "x": 0,
+                "y": 0.235,
+                "z": 1.0
+              },
+              "physics": {
+                "mass_kg": 2.0,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftForearm.mesh"
+              }
+            },
+            {
+              "name": "right thigh",
+              "dimension": {
+                "radius": 0.065,
+                "height": 0.22
+              },
+              "pose": {
+                "x": 0,
+                "y": -0.1,
+                "z": 0.69
+              },
+              "physics": {
+                "mass_kg": 7.5,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightThigh.mesh"
+              }
+            },
+            {
+              "name": "right shin",
+              "dimension": {
+                "radius": 0.05,
+                "height": 0.28
+              },
+              "pose": {
+                "x": 0,
+                "y": -0.1,
+                "z": 0.3
+              },
+              "physics": {
+                "mass_kg": 4.3,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightShin.mesh"
+              }
+            },
+            {
+              "name": "right upper arm",
+              "dimension": {
+                "radius": 0.045,
+                "height": 0.17
+              },
+              "pose": {
+                "x": 0,
+                "y": -0.235,
+                "z": 1.27
+              },
+              "physics": {
+                "mass_kg": 1.7,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightUpperArm.mesh"
+              }
+            },
+            {
+              "name": "right forearm",
+              "dimension": {
+                "radius": 0.04,
+                "height": 0.17
+              },
+              "pose": {
+                "x": 0,
+                "y": -0.235,
+                "z": 1.0
+              },
+              "physics": {
+                "mass_kg": 2.0,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightForearm.mesh"
+              }
+            }
+          ],
+          "sphere": [
+            {
+              "name": "left hip",
+              "dimension_radius": 0.06,
+              "pose": {
+                "x": 0,
+                "y": 0.1,
+                "z": 0.94
+              },
+              "physics": {
+                "mass_kg": 2.9,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftHip.mesh"
+              }
+            },
+            {
+              "name": "left shoulder",
+              "dimension_radius": 0.055,
+              "pose": {
+                "x": 0,
+                "y": 0.205,
+                "z": 1.42
+              },
+              "physics": {
+                "mass_kg": 1.3,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_LeftShoulder.mesh"
+              }
+            },
+            {
+              "name": "right hip",
+              "dimension_radius": 0.06,
+              "pose": {
+                "x": 0,
+                "y": -0.1,
+                "z": 0.94
+              },
+              "physics": {
+                "mass_kg": 2.9,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightHip.mesh"
+              }
+            },
+            {
+              "name": "right shoulder",
+              "dimension_radius": 0.055,
+              "pose": {
+                "x": 0,
+                "y": -0.205,
+                "z": 1.42
+              },
+              "physics": {
+                "mass_kg": 1.3,
+                "friction_value": 1.0
+              },
+              "visualisation": {
+                "mesh_name": "Humanoid_RightShoulder.mesh"
+              }
+            }
+          ]
+        },
+        "actuators": [
+          {
+            "#tag": "generic",
+            "name": "waist",
+            "source_name": "pelvis",
+            "destination_name": "torso",
+            "pose": {
+              "x": 0,
+              "y": 0,
+              "z": 0.065,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 180,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -30,
+                  "max": 30
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "y": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 180,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -25,
+                  "max": 45
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 120,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -90,
+                  "max": 90
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "neck",
+            "source_name": "torso",
+            "destination_name": "head",
+            "pose": {
+              "x": 0,
+              "y": 0,
+              "z": 0.21,
+              "alpha": 180
+            },
+            "rotational": {
+              "y": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 20,
+                "velocity_max": 8,
+                "deflection": {
+                  "min": -30,
+                  "max": 45
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 20,
+                "velocity_max": 8,
+                "deflection": {
+                  "min": -80,
+                  "max": 80
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left hip forward",
+            "source_name": "pelvis",
+            "destination_name": "left hip",
+            "pose": {
+              "x": 0,
+              "y": 0.1,
+              "z": -0.075,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 300,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -140,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left hip side",
+            "source_name": "left hip",
+            "destination_name": "left thigh",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": 0.0,
+              "beta": 90,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 150,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -60,
+                  "max": 90
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 300,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -25,
+                  "max": 90
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left knee",
+            "source_name": "left thigh",
+            "destination_name": "left shin",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.17,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 300,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -2,
+                  "max": 145
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left ankle",
+            "source_name": "left shin",
+            "destination_name": "left foot",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.22,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 50,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -20,
+                  "max": 20
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "y": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 100,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -60,
+                  "max": 40
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left shoulder forward",
+            "source_name": "torso",
+            "destination_name": "left shoulder",
+            "pose": {
+              "x": 0,
+              "y": 0.205,
+              "z": 0.13,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 120,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -170,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left shoulder side",
+            "source_name": "left shoulder",
+            "destination_name": "left upper arm",
+            "pose": {
+              "x": 0,
+              "y": 0.03,
+              "z": 0.0,
+              "beta": 90,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 60,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 80,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -10,
+                  "max": 140
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left elbow",
+            "source_name": "left upper arm",
+            "destination_name": "left forearm",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.14,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 60,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -145,
+                  "max": 2
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "left wrist",
+            "source_name": "left forearm",
+            "destination_name": "left hand",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.13,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 10,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -35,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "y": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 10,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -70,
+                  "max": 70
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 20,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right hip forward",
+            "source_name": "pelvis",
+            "destination_name": "right hip",
+            "pose": {
+              "x": 0,
+              "y": -0.1,
+              "z": -0.075,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 300,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -140,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right hip side",
+            "source_name": "right hip",
+            "destination_name": "right thigh",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": 0.0,
+              "beta": 90,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 150,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -90,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 300,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -90,
+                  "max": 25
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right knee",
+            "source_name": "right thigh",
+            "destination_name": "right shin",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.17,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 300,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -2,
+                  "max": 145
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right ankle",
+            "source_name": "right shin",
+            "destination_name": "right foot",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.22,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 50,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -20,
+                  "max": 20
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "y": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 100,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -60,
+                  "max": 40
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right shoulder forward",
+            "source_name": "torso",
+            "destination_name": "right shoulder",
+            "pose": {
+              "x": 0,
+              "y": -0.205,
+              "z": 0.13,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 120,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -170,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right shoulder side",
+            "source_name": "right shoulder",
+            "destination_name": "right upper arm",
+            "pose": {
+              "x": 0,
+              "y": -0.03,
+              "z": 0.0,
+              "beta": 90,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 60,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 80,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -140,
+                  "max": 10
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right elbow",
+            "source_name": "right upper arm",
+            "destination_name": "right forearm",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.14,
+              "gamma": -90
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 60,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -145,
+                  "max": 2
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "right wrist",
+            "source_name": "right forearm",
+            "destination_name": "right hand",
+            "pose": {
+              "x": 0,
+              "y": 0.0,
+              "z": -0.13,
+              "gamma": 180
+            },
+            "rotational": {
+              "x": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 10,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -60,
+                  "max": 35
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "y": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 10,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -70,
+                  "max": 70
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              },
+              "z": {
+                "mode": "active",
+                "type": "force",
+                "friction": 2,
+                "force_max": 20,
+                "velocity_max": 20,
+                "deflection": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1,
+                  "max": 1
+                }
+              }
+            }
+          }
+        ],
+        "sensors": [
+          {
+            "#tag": "generic",
+            "name": "sensor waist",
+            "object_name": "waist",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -30,
+                  "max": 30
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "y": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -25,
+                  "max": 45
+                },
+                "mapping": {
+                  "min": -0.555556,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -90,
+                  "max": 90
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor neck",
+            "object_name": "neck",
+            "y": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -30,
+                  "max": 45
+                },
+                "mapping": {
+                  "min": -0.666667,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -80,
+                  "max": 80
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left hip forward",
+            "object_name": "left hip forward",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -140,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.428571
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left hip side",
+            "object_name": "left hip side",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -60,
+                  "max": 90
+                },
+                "mapping": {
+                  "min": -0.666667,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -25,
+                  "max": 90
+                },
+                "mapping": {
+                  "min": -0.277778,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left knee",
+            "object_name": "left knee",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -2,
+                  "max": 145
+                },
+                "mapping": {
+                  "min": -0.013793,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left ankle",
+            "object_name": "left ankle",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -20,
+                  "max": 20
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "y": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -60,
+                  "max": 40
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.666667
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left shoulder forward",
+            "object_name": "left shoulder forward",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -170,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.352941
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left shoulder side",
+            "object_name": "left shoulder side",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -10,
+                  "max": 140
+                },
+                "mapping": {
+                  "min": -0.071429,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left elbow",
+            "object_name": "left elbow",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -145,
+                  "max": 2
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.013793
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor left wrist",
+            "object_name": "left wrist",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -35,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -0.583333,
+                  "max": 1.0
+                }
+              }
+            },
+            "y": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -70,
+                  "max": 70
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right hip forward",
+            "object_name": "right hip forward",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -140,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.428571
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right hip side",
+            "object_name": "right hip side",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -90,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.666667
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -90,
+                  "max": 25
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.277778
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right knee",
+            "object_name": "right knee",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -2,
+                  "max": 145
+                },
+                "mapping": {
+                  "min": -0.013793,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right ankle",
+            "object_name": "right ankle",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -20,
+                  "max": 20
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "y": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -60,
+                  "max": 40
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.666667
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right shoulder forward",
+            "object_name": "right shoulder forward",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -170,
+                  "max": 60
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.352941
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right shoulder side",
+            "object_name": "right shoulder side",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -140,
+                  "max": 10
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.071429
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right elbow",
+            "object_name": "right elbow",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -145,
+                  "max": 2
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.013793
+                }
+              }
+            }
+          },
+          {
+            "#tag": "generic",
+            "name": "sensor right wrist",
+            "object_name": "right wrist",
+            "x": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -60,
+                  "max": 35
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 0.583333
+                }
+              }
+            },
+            "y": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -70,
+                  "max": 70
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            },
+            "z": {
+              "type": "angular",
+              "deflection": {
+                "domain": {
+                  "min": -110,
+                  "max": 110
+                },
+                "mapping": {
+                  "min": -1.0,
+                  "max": 1.0
+                }
+              }
+            }
+          },
+          {
+            "#tag": "binaryContact",
+            "name": "contact left foot",
+            "object_name": "left foot"
+          },
+          {
+            "#tag": "binaryContact",
+            "name": "contact right foot",
+            "object_name": "right foot"
+          },
+          {
+            "#tag": "position",
+            "name": "position pelvis",
+            "object_name": "pelvis",
+            "coordinates": {
+              "x": true,
+              "y": true,
+              "z": true
+            }
+          },
+          {
+            "#tag": "orientation",
+            "name": "orientation pelvis",
+            "object_name": "pelvis",
+            "coordinates": {
+              "x": true,
+              "y": true,
+              "z": true
+            }
+          },
+          {
+            "#tag": "object_velocity",
+            "name": "velocity pelvis",
+            "object_name": "pelvis",
+            "coordinates": {
+              "x": true,
+              "y": true,
+              "z": true
+            }
+          },
+          {
+            "#tag": "object_angular_velocity",
+            "name": "turning pelvis",
+            "object_name": "pelvis",
+            "coordinates": {
+              "x": true,
+              "y": true,
+              "z": true
+            }
+          }
+        ],
+        "controller": {
+          "frequency": 50,
+          "module": "TCPIP"
+        }
+      }
+    ]
+  }
+}

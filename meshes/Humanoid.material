@@ -1,0 +1,43 @@
+// The humanoid: a light shell, the dark mechanism under it, and its lights
+material HumanoidShell
+{
+  receive_shadows on
+  technique
+  {
+    pass
+    {
+      ambient 0.70 0.73 0.78 1.0
+      diffuse 0.74 0.77 0.82 1.0
+      specular 0.40 0.42 0.46 1.0 48
+    }
+  }
+}
+
+material HumanoidMechanism
+{
+  receive_shadows on
+  technique
+  {
+    pass
+    {
+      ambient 0.075 0.08 0.10 1.0
+      diffuse 0.085 0.09 0.11 1.0
+      specular 0.55 0.57 0.62 1.0 70
+    }
+  }
+}
+
+material HumanoidLight
+{
+  receive_shadows off
+  technique
+  {
+    pass
+    {
+      ambient 0.0 0.0 0.0 1.0
+      diffuse 0.0 0.0 0.0 1.0
+      specular 0.0 0.0 0.0 1.0 1
+      emissive 1.0 0.55 0.16 1.0
+    }
+  }
+}
