@@ -13,7 +13,7 @@ Quick orientation:
 {
   "yars": {
     "version": "0.8.41",
-    "simulator": { "frequency": 100, "solver_iterations": 10 },
+    "simulator": { "frequency": 100, "solver": { "iterations": 10 } },
     "screens":   { "...": "window, camera, OSD setup" },
     "environment": { "...": "ground, static objects, lights" },
     "robots":    [ { "...": "body, sensors, actuators, controller" } ],
@@ -23,7 +23,7 @@ Quick orientation:
 ```
 
 - Authoritative element reference: [`schema/yars-config.schema.json`](../schema/yars-config.schema.json)
-  (90 element definitions; drives editor validation, see
+  (91 element definitions; drives editor validation, see
   [Editor integration](#editor-integration)).
 - Working examples: every file under [`xml/`](../xml/).
 - Reader implementation: [`src/yars/configuration/json/JsonParser.{h,cpp}`](../src/yars/configuration/json/JsonParser.h).
@@ -105,7 +105,6 @@ the element and attribute name with an underscore:
 
 ```json
 "object_name": "main body",        // <object name="main body"/>
-"solver_iterations": 10,           // <solver iterations="10"/>
 "distance_meter": 0.5,             // <distance meter="0.5"/>
 "texture_name": "YARS/DryGroundSmall"
 ```
@@ -115,6 +114,11 @@ one, and the few multi-word element names (`object_velocity`,
 `source_anchor`, ...) only ever carry object values — the shorthand
 applies to scalar values only, so there is no ambiguity. Elements whose
 names contain an underscore never use the shorthand.
+
+The one exception is `solver`: its canonical form is the object, because
+the shorthand `solver_iterations` hides whose iterations are meant. The
+shorthand stays valid (see [`simulator`](#simulator)), and
+`scripts/json-canonicalize.py` rewrites it into the object.
 
 ### 5. Tagged arrays for ordered, mixed-type containers
 
@@ -261,10 +265,31 @@ A complete config usually contains, under `yars`, in this order:
 ### `simulator`
 
 ```json
-"simulator": { "frequency": 100, "solver_iterations": 10 }
+"simulator": { "frequency": 200, "solver": { "iterations": 250 } }
 ```
 
-Physics update rate (Hz) and constraint-solver iterations per step.
+- `frequency`: physics steps per second (Hz).
+- `solver.iterations`: how often the solver goes over all joints and
+  contacts within one physics step. More iterations make joints and
+  contacts hold more exactly and cost more time. It is a number, not a
+  frequency: the example takes 200 physics steps per simulated second and
+  goes over all joints and contacts 250 times in each of them.
+
+`solver.iterations` is a whole number from 1 to 10000. Any other value,
+an unknown name inside `solver`, or a `solver` that is given twice ends
+YARS with an error. If the number is missing, 10 is used.
+
+The shorthand `"solver_iterations": 250` means the same. Use one of the
+two forms: with both in one `simulator`, YARS does not guess and ends
+with an error, even if the numbers are equal. This can also happen with
+`$include`, when the included `simulator` uses the other form.
+
+At the start YARS prints the number in use as a line of its own on
+standard output, also when it is the default:
+
+```
+solver iterations 250
+```
 
 ### `screens`
 
@@ -445,7 +470,7 @@ The schema is generated from the config corpus by
 `scripts/json-schema-generate.py` (plus curated rules such as the
 required `version`): after adding a new element or attribute to the
 `Data*` classes and the corpus, rerun it and review the diff. Schema validation is advisory (the runtime does not
-enforce it); a config the schema rejects may still run.
+enforce it, except for `solver`); a config the schema rejects may still run.
 
 ## Tooling and legacy formats
 
@@ -476,6 +501,7 @@ still reads every historical era and rewrites it canonically:
 |---------|-----------|
 | Malformed JSON, missing `yars` root, missing `#tag` in `#children` | clean error with file and position |
 | Duplicate object key | clean error naming the key |
+| `solver.iterations` that is not a whole number from 1 to 10000, unknown name in `solver`, `solver` given twice | clean error naming the element and the value |
 | `$include` missing file / non-object / cycle | clean error |
 | Config `version` newer than binary supports | hard error |
 | Config `version` older than last crucial change | hard error with changelog |

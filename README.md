@@ -13,7 +13,7 @@ Simulations are described by JSON files (examples in [`xml/`](xml/)):
 {
   "yars": {
     "version": "0.8.41",
-    "simulator": { "frequency": 100, "solver_iterations": 10 },
+    "simulator": { "frequency": 100, "solver": { "iterations": 10 } },
     "environment": {
       "ground": { "fixed": true, "visualisation": { "texture_name": "YARS/DryGroundSmall" } }
     },
