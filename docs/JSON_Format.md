@@ -320,6 +320,16 @@ Window setup, camera, on-screen display, sky, and followable objects:
 }
 ```
 
+- `sky_name`: `YARS/CloudySky`, or `YARS/DuskSky` with clouds in the evening
+  light and a glow at the horizon. Empty: no sky.
+- `follow`: the camera goes along with an object. Which one says
+  `"followables": { "followable_name": "main body" }`, beside `screen`.
+- `cameras.orbit`, beside `screen`: the camera that follows an object can also
+  go round it. `"cameras": { "orbit": { "speed": 0.5 } }` turns it by 9
+  degrees per simulated second (`speed` 1 are 18 degrees), 0 lets it stand.
+  `fromX` to `fromZ` and `lookAtX` to `lookAtZ` are the PID controllers
+  (`p`, `i`, `d`) by which its place and the point it looks at catch up.
+
 ### `environment`
 
 Ground plane, static geometry, and light sources:
@@ -347,6 +357,11 @@ Shapes: `box`, `sphere`, `cylinder`, `capsule`, `ply` (mesh files under
 (`alpha`, `beta`, `gamma`, degrees); a body-fixed `dimension` names its
 axes per shape (`radius`, `height`, ...). `mass_kg: 0` makes an object
 static.
+
+The ground has no end: it goes along with the camera, and what is painted on
+it stays where it is. Materials for it are `YARS/DryGroundSmall`,
+`YARS/DryGround` and `YARS/PlateFloor` (dark plates of metal). In a material of
+your own the length of the picture on the ground is 12.5 m times its `scale`.
 
 ### `robots`
 
