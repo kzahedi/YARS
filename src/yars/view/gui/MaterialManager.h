@@ -31,6 +31,8 @@ public:
     bool createRTSSMaterial(const std::string& name, const MaterialParams& params);
     void registerFallbackMaterials();
     std::string resolveMaterialName(const std::string& legacyName);
+    // For an object whose colour changes on its own.
+    Ogre::MaterialPtr copyMaterial(const std::string& name, const std::string& copyName);
     
     // Material validation
     bool materialExists(const std::string& name);
@@ -44,6 +46,7 @@ public:
 private:
     MaterialManager();
     void _createBasicRTSSMaterial(const std::string& name, const MaterialParams& params);
+    void _createRTSSTechnique(Ogre::MaterialPtr material);
     
     static MaterialManager* _instance;
     std::map<std::string, std::string> _materialAliases;
