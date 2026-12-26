@@ -139,7 +139,7 @@ void ConsoleView::printCapturingInformation(int frameIndex)
     _captureTimeLastMeasurement = Timer::getTime();
     double captureRealTimeFactor = captureTimeUPS / ((double)__YARS_GET_SIMULATOR_FREQUENCY);
     printf("\rcaptured %012d frames: %s | %.2f x RT%s",
-        (int)__YARS_GET_CONTINUOUS_STEP,
+        frameIndex,
          OSD::getElapsedTimeString().c_str(),
          captureRealTimeFactor,
       (__YARS_GET_USE_CR)?"\n":"");
