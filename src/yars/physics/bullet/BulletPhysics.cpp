@@ -39,13 +39,14 @@ void BulletPhysics::reset()
   _resetCalled = true;
   Y_DEBUG("BulletPhysics reset called.");
 
-  if (_environment != NULL)
-    delete _environment;
-  if (_robots != NULL)
-    delete _robots;
+  // The world first. While it is deleted, it still uses the bodies and the
+  // constraints that belong to the environment and to the robots.
+  World::remove();
+  delete _environment;
+  delete _robots;
 
-  _world = World::reset();
   Data::instance()->initialise(0);
+  _world = World::instance();
   _environment = new Environment();
   _robots = new Robots();
 

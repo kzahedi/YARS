@@ -69,11 +69,10 @@ World::~World()
   delete _collisionConfiguration;
 }
 
-World *World::reset()
+void World::remove()
 {
   delete _me;
-  _me = new World();
-  return _me;
+  _me = NULL;
 }
 
 void World::step(double stepSize)

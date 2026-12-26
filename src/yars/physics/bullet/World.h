@@ -22,7 +22,7 @@ class World
     ~World();
 
     static World *instance();
-    static World *reset();
+    static void   remove(); // the next instance() makes a new one
     static P3D rayTest(P3D start, P3D end);
     static bool rayTest(const btVector3 &start, const btVector3 &end,
                         btVector3 &hitOut,
