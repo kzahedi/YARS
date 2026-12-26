@@ -173,6 +173,47 @@
         }
       }
     },
+    "arrow": {
+      "title": "arrow",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "$include": {
+          "type": "string",
+          "description": "Merge another JSON file (path relative to this file); sibling keys override."
+        },
+        "#tag": {
+          "const": "arrow"
+        },
+        "colour": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+          "examples": [
+            "#FF8800"
+          ]
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1,
+          "description": "The arrow is as long as the way of this time."
+        },
+        "visualise": {
+          "type": "boolean"
+        },
+        "x": {
+          "type": "number",
+          "description": "Wanted velocity at the start in m/s."
+        },
+        "y": {
+          "type": "number",
+          "description": "Wanted velocity at the start in m/s."
+        }
+      }
+    },
     "back": {
       "title": "back",
       "type": "object",
@@ -3329,6 +3370,125 @@
         }
       }
     },
+    "guide": {
+      "title": "guide",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "$include": {
+          "type": "string",
+          "description": "Merge another JSON file (path relative to this file); sibling keys override."
+        },
+        "#tag": {
+          "const": "guide"
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0,
+          "description": "In m. The ring and all widths follow from it; if missing, the height of the object at the start."
+        },
+        "visualise": {
+          "type": "boolean"
+        },
+        "arrow": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/arrow"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/arrow"
+              }
+            }
+          ]
+        },
+        "arrow_colour": {
+          "$ref": "#/definitions/arrow/properties/colour"
+        },
+        "arrow_seconds": {
+          "$ref": "#/definitions/arrow/properties/seconds"
+        },
+        "arrow_visualise": {
+          "$ref": "#/definitions/arrow/properties/visualise"
+        },
+        "arrow_x": {
+          "$ref": "#/definitions/arrow/properties/x"
+        },
+        "arrow_y": {
+          "$ref": "#/definitions/arrow/properties/y"
+        },
+        "object": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/object"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/object"
+              }
+            }
+          ]
+        },
+        "object_name": {
+          "$ref": "#/definitions/object/properties/name"
+        },
+        "object_precision": {
+          "$ref": "#/definitions/object/properties/precision"
+        },
+        "object_target": {
+          "$ref": "#/definitions/object/properties/target"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/path"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/path"
+              }
+            }
+          ]
+        },
+        "path_colour": {
+          "$ref": "#/definitions/path/properties/colour"
+        },
+        "path_visualise": {
+          "$ref": "#/definitions/path/properties/visualise"
+        },
+        "path_width": {
+          "$ref": "#/definitions/path/properties/width"
+        },
+        "ring": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ring"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ring"
+              }
+            }
+          ]
+        },
+        "ring_angle": {
+          "$ref": "#/definitions/ring/properties/angle"
+        },
+        "ring_colour": {
+          "$ref": "#/definitions/ring/properties/colour"
+        },
+        "ring_visualise": {
+          "$ref": "#/definitions/ring/properties/visualise"
+        }
+      }
+    },
     "hinge": {
       "title": "hinge",
       "type": "object",
@@ -5968,6 +6128,57 @@
         }
       }
     },
+    "path": {
+      "title": "path",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "$include": {
+          "type": "string",
+          "description": "Merge another JSON file (path relative to this file); sibling keys override."
+        },
+        "#tag": {
+          "const": "path"
+        },
+        "colour": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+          "examples": [
+            "#FF8800"
+          ]
+        },
+        "visualise": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "description": "In m."
+        },
+        "waypoint": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/waypoint"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/waypoint"
+              }
+            }
+          ]
+        },
+        "waypoint_x": {
+          "$ref": "#/definitions/waypoint/properties/x"
+        },
+        "waypoint_y": {
+          "$ref": "#/definitions/waypoint/properties/y"
+        }
+      }
+    },
     "periodic": {
       "title": "periodic",
       "type": "object",
@@ -6900,6 +7111,37 @@
         }
       }
     },
+    "ring": {
+      "title": "ring",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "$include": {
+          "type": "string",
+          "description": "Merge another JSON file (path relative to this file); sibling keys override."
+        },
+        "#tag": {
+          "const": "ring"
+        },
+        "angle": {
+          "type": "number",
+          "description": "Where the front shall point at the start, in degrees from the x axis towards the y axis."
+        },
+        "colour": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+          "examples": [
+            "#FF8800"
+          ]
+        },
+        "visualise": {
+          "type": "boolean"
+        }
+      }
+    },
     "robot": {
       "title": "robot",
       "type": "object",
@@ -7005,6 +7247,25 @@
         },
         "controller_target": {
           "$ref": "#/definitions/controller/properties/target"
+        },
+        "guide": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/guide"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/guide"
+              }
+            }
+          ]
+        },
+        "guide_size": {
+          "$ref": "#/definitions/guide/properties/size"
+        },
+        "guide_visualise": {
+          "$ref": "#/definitions/guide/properties/visualise"
         },
         "pose": {
           "anyOf": [
@@ -9600,6 +9861,29 @@
         },
         "joints_z": {
           "$ref": "#/definitions/joints/properties/z"
+        }
+      }
+    },
+    "waypoint": {
+      "title": "waypoint",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": {}
+      },
+      "properties": {
+        "$include": {
+          "type": "string",
+          "description": "Merge another JSON file (path relative to this file); sibling keys override."
+        },
+        "#tag": {
+          "const": "waypoint"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
         }
       }
     },

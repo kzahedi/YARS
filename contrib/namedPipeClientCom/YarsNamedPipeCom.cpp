@@ -77,6 +77,36 @@ int YarsNamedPipeCom::getSolverIterations()
   return iterations;
 }
 
+void YarsNamedPipeCom::setTarget(const std::vector<double> &target)
+{
+  std::vector<double> values = target;
+  _namedPipe << "SET TARGET";
+  _namedPipe << values;
+}
+
+std::vector<double> YarsNamedPipeCom::getTarget()
+{
+  std::vector<double> values;
+  _namedPipe << "GET TARGET";
+  _namedPipe >> values;
+  return values;
+}
+
+void YarsNamedPipeCom::setPath(const std::vector<double> &path)
+{
+  std::vector<double> values = path;
+  _namedPipe << "SET PATH";
+  _namedPipe << values;
+}
+
+std::vector<double> YarsNamedPipeCom::getPath()
+{
+  std::vector<double> values;
+  _namedPipe << "GET PATH";
+  _namedPipe >> values;
+  return values;
+}
+
 void YarsNamedPipeCom::name(string *name)
 {
   *name = _name;

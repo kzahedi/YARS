@@ -257,6 +257,21 @@ Ogre::MaterialPtr MaterialManager::copyMaterial(const std::string& name, const s
     return copy;
 }
 
+std::string MaterialManager::plainMaterial(const std::string& name, const Ogre::ColourValue& colour) {
+    if (materialExists(name)) return name;
+    MaterialParams params;
+    params.transparent = true;
+    params.castShadows = false;
+    _createBasicRTSSMaterial(name, params);
+    Ogre::MaterialPtr material = _ogreMaterialManager->getByName(name);
+    Ogre::TextureUnitState* unit = material->getTechnique(0)->getPass(0)->createTextureUnitState();
+    unit->setColourOperationEx(Ogre::LBX_SOURCE1, Ogre::LBS_MANUAL, Ogre::LBS_CURRENT, colour);
+    unit->setAlphaOperation(Ogre::LBX_SOURCE1, Ogre::LBS_MANUAL, Ogre::LBS_CURRENT, colour.a);
+    _createRTSSTechnique(material);
+    _validMaterials.insert(name);
+    return name;
+}
+
 bool MaterialManager::createRTSSMaterial(const std::string& name, const MaterialParams& params) {
     try {
         // Check if material already exists

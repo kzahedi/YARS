@@ -39,6 +39,7 @@ set(CFG_SRC YarsConfiguration.cpp
             data/DataGenericSignalSensor.cpp
             data/DataGenericVelocitySensor.cpp
             data/DataMuscleSensor.cpp
+            data/DataGuide.cpp
             data/DataHingeActuator.cpp
             data/DataPointLightSource.cpp
             data/DataAmbientLight.cpp

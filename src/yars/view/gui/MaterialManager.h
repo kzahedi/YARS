@@ -28,6 +28,8 @@ public:
     ~MaterialManager();
     
     // Core material operations
+    // One even colour, whatever the light is; its alpha lets the ground shine through.
+    std::string plainMaterial(const std::string& name, const Ogre::ColourValue& colour);
     bool createRTSSMaterial(const std::string& name, const MaterialParams& params);
     void registerFallbackMaterials();
     std::string resolveMaterialName(const std::string& legacyName);

@@ -8,6 +8,7 @@ xml/braitenberg_controller_python.json
 xml/braitenberg_controller_tcpip.json
 xml/braitenberg_light_source.json
 xml/braitenberg_logging.json
+xml/braitenberg_guide.json
 xml/braitenberg_nocontroller.json
 xml/braitenberg_noise.json
 xml/braitenberg_trace_projection.json

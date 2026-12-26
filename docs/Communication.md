@@ -94,6 +94,10 @@ A command is a string. Capital letters matter.
 | `ACTUATORS`             | vector of doubles | none              | at once: YARS goes on with the next physics steps |
 | `SET SOLVER ITERATIONS` | one integer       | none              | from the next physics step on |
 | `GET SOLVER ITERATIONS` |                   | one integer       |              |
+| `SET TARGET`            | vector of doubles | none              | at once, in the window |
+| `GET TARGET`            |                   | vector of doubles |              |
+| `SET PATH`              | vector of doubles | none              | at once, in the window |
+| `GET PATH`              |                   | vector of doubles |              |
 | `RANDOM SEED`           | one integer       | none              | with the next `RESET` |
 | `MESSAGE` (TCP only)    | string            | none              | shown in the window |
 | `RESET`                 |                   | none              | after the next physics step, see below |
@@ -131,6 +135,28 @@ connect again. Such a run is the same, to the last bit, as one with this
 number in the file that was also reset. If the robot has moved before,
 a little of that movement can be left in the first step after a reset; a
 second reset, with motors at rest in between, removes it.
+
+### SET and GET TARGET, SET and GET PATH
+
+They say where the robot shall go. YARS draws it on the ground and does nothing
+else with it: neither the physics nor the sensors change. How it looks is said
+by the element `guide` of the robot, see [JSON_Format.md](JSON_Format.md);
+without this element it is drawn with the standard colours.
+
+- `SET TARGET` takes three numbers: the wanted velocity along the x and the y
+  axis of the world in m/s, and where the front of the robot shall point, in
+  degrees from the x axis towards the y axis. An arrow shows the velocity, a
+  ring with a tip the direction. Both go along with the robot.
+- `SET PATH` takes x and y of each point in m, for 2 to 10000 points. They are
+  joined to a line.
+- An empty vector takes them away. Any other number of values, or one that is no
+  number, ends YARS with a message.
+- `GET` gives the values in use. That is how a controller can read what the
+  robot file wants. An empty vector means that nothing is wanted.
+- Each robot has its own. A `RESET` brings back what the robot file says.
+
+A YARS that knows these four commands prints `takes targets and paths` at the
+start, after `solver iterations N`. An older one ends if it receives them.
 
 ### RANDOM SEED
 
@@ -345,12 +371,15 @@ receives the sensors.
   has printed. In C++ call `throwException(true)` before, otherwise the program
   ends.
 
+The clients have `setTarget`, `getTarget`, `setPath` and `getPath` as well, in MATLAB
+`ySetTarget`, `yGetTarget`, `ySetPath` and `yGetPath`.
+
 With MATLAB send the motor commands after `yReset`, then use `yClose` and
 `yConnect` with the new port.
 
 A controller of your own that is loaded into YARS (a class derived from
 `RobotController`) does the same with `setSolverIterations` and
-`getSolverIterations` in its `update()`. It has to be compiled again with
+`getSolverIterations`, `setTarget`, `setPath` and `guide` in its `update()`. It has to be compiled again with
 the header of the YARS that loads it.
 
 ## Test

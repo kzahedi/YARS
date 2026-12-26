@@ -6,6 +6,7 @@
 #include <yars/rc/RobotControllerParameter.hpp>
 #include <yars/types/NameDimensionDomain.hpp>
 #include <yars/configuration/data/DataController.h>
+#include <yars/configuration/data/Guide.h>
 
 #include <vector>
 #include <sstream>
@@ -41,6 +42,7 @@ public:
     status.quit = false;
     seed = -1; // -1 means it will not be set
     _solverIterations = 0;
+    _guideChanged = false;
   }
 
   virtual ~RobotController(){};
@@ -88,6 +90,47 @@ public:
   void setSolverIterations(int iterations)
   {
     _solverIterations = iterations;
+  }
+
+  /**
+     * Shows on the ground where the robot shall go: the wanted velocity along x
+     * and y in m/s, and where its front shall point, in degrees from the x axis
+     * towards the y axis. It goes with the robot. An empty vector takes it away,
+     * a reset brings back what the robot file says. The element "guide" of the
+     * robot file decides how it looks. Nothing of it changes the physics.
+     */
+  void setTarget(const std::vector<double> &target)
+  {
+    _guide.target = target;
+    _guideChanged = true;
+  }
+
+  /**
+     * Shows a line on the ground through these points: x and y of each in m. An
+     * empty vector takes it away, a reset brings back what the robot file says.
+     */
+  void setPath(const std::vector<double> &path)
+  {
+    _guide.path = std::make_shared<const std::vector<double>>(path);
+    _guideChanged = true;
+  }
+
+  // The wanted movement in use, from the robot file or from setTarget and setPath
+  const Guide &guide()
+  {
+    return _guide;
+  }
+
+  // For the simulator, which says it before each update
+  void showGuide(const Guide &guide)
+  {
+    _guide = guide;
+    _guideChanged = false;
+  }
+
+  bool guideChanged()
+  {
+    return _guideChanged;
   }
 
   static bool isValidSolverIterations(int iterations)
@@ -368,6 +411,8 @@ private:
   Status status;
   int _frequency; // Just for read out. Setting it has no effect
   int _solverIterations;
+  Guide _guide;
+  bool _guideChanged;
 };
 
 // the types of the class factory for the concrete implementations of RobotController's

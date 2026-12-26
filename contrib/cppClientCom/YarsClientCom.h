@@ -118,6 +118,14 @@ class YarsClientCom
     void setSolverIterations(int iterations) noexcept(false);
     int  getSolverIterations() noexcept(false);
 
+    // Where the robot shall go, drawn on the ground: the velocity along x and y in
+    // m/s and where the front shall point, in degrees; and x and y of each point of
+    // a path in m. Empty vectors take them away.
+    void setTarget(const std::vector<double> &target) noexcept(false);
+    void setPath(const std::vector<double> &path) noexcept(false);
+    std::vector<double> getTarget() noexcept(false);
+    std::vector<double> getPath() noexcept(false);
+
     void name(string *name);
     void configuration(string *configurationString);
     void data(string *dataString);

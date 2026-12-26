@@ -12,6 +12,7 @@
 #include <yars/configuration/data/DataActuatorFactory.h>
 #include <yars/configuration/data/DataController.h>
 #include <yars/configuration/data/DataConstraints.h>
+#include <yars/configuration/data/DataGuide.h>
 
 #include <yars/types/Pose.h>
 
@@ -188,6 +189,14 @@ class DataRobot : public DataNode
     /** Keeps the present values for the window, see ViewCopy. */
     void keepForView();
 
+    /** How the wanted movement is shown on the ground; never NULL. */
+    const DataGuide* guideLook() const;
+
+    /** Where this robot shall go. A reset brings back what the file says. Set it only within a
+        ViewCopy::Change, because the window reads it in another thread. */
+    void setGuide(const Guide &marks);
+    const Guide& guide() const;
+
     DataObject* findObject(string name);
 
   protected:
@@ -197,6 +206,7 @@ class DataRobot : public DataNode
   private:
     void __applyPose();
     void __checkMuscles();
+    void __checkGuide();
     void __setMotorVector();
     void __setSensorVector();
     void __setActuatorsInController();
@@ -215,6 +225,10 @@ class DataRobot : public DataNode
 
     std::vector<double>             _actuatorValues;
     std::vector<double>             _sensorValues;
+
+    DataGuide*                      _guideLook;
+    Guide                           _guide;
+    Guide                           _viewGuide;
 };
 
 #endif // __DATA_ROBOT_H__

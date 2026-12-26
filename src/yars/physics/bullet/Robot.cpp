@@ -1,3 +1,4 @@
+#include <yars/configuration/data/ViewCopy.h>
 #include <yars/physics/bullet/Robot.h>
 
 #include <yars/physics/bullet/ObjectFactory.h>
@@ -99,8 +100,14 @@ void Robot::controllerUpdate()
       // one before has set. Data::initialise leaves the simulator alone in a
       // reset, therefore the number stays.
       _controller->setSolverIterations(__YARS_GET_SOLVER_ITERATIONS);
+      _controller->showGuide(_data->guide());
       _controller->update();
       Data::instance()->current()->simulator()->setSolverIterations(_controller->getSolverIterations());
+      if (_controller->guideChanged())
+      {
+        ViewCopy::Change change;
+        _data->setGuide(_controller->guide());
+      }
       _reset = _controller->isReset();
       _quit = _controller->isQuit();
       // It is used with the next reset, see RuntimeControl::reset, like a seed

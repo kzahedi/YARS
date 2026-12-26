@@ -1,4 +1,5 @@
 #include "DataRobot.h"
+#include "ViewCopy.h"
 #include "DataBinding.h"
 #include "DataPoseFactory.h"
 
@@ -33,6 +34,7 @@ DataRobot::DataRobot(DataNode *parent)
     : DataNode(parent)
 {
   _controller = NULL;
+  _guideLook = new DataGuide(this);
   _selfCollide = false;
   _processingSensors = false;
   _processingActuators = false;
@@ -57,6 +59,7 @@ DataRobot::~DataRobot()
   _actuators.clear();
   if (_controller != NULL)
     delete _controller;
+  delete _guideLook;
 }
 
 string DataRobot::name()
@@ -138,6 +141,7 @@ void DataRobot::add(DataParseElement *element)
     __collectActuatorObjects();
     __gatherGeoms();
     __checkMuscles();
+    __checkGuide();
     __applyPose();
     __setActuatorsInController();
   }
@@ -207,6 +211,12 @@ void DataRobot::add(DataParseElement *element)
     current = _controller;
     _controller->add(element);
   }
+
+  if (element->opening(YARS_STRING_GUIDE))
+  {
+    current = _guideLook;
+    _guideLook->add(element);
+  }
 }
 
 DataController *DataRobot::controller()
@@ -245,6 +255,14 @@ void DataRobot::__checkMuscles()
                                  "\", but must be the name of an object of the robot '" + _name + "'");
     }
   }
+}
+
+void DataRobot::__checkGuide()
+{
+  const string name = _guideLook->object();
+  if (!name.empty() && findObject(name) == NULL)
+    throw std::runtime_error("guide: object is \"" + name + "\", but must be the name of an object of the robot '" +
+                             _name + "'");
 }
 
 void DataRobot::__applyPose()
@@ -318,6 +336,9 @@ DataRobot *DataRobot::copy()
   copy->_selfCollide = _selfCollide;
   if (_controller != NULL)
     copy->_controller = _controller->copy();
+  delete copy->_guideLook;
+  copy->_guideLook = _guideLook->copy();
+  copy->_guide = _guideLook->start();
   for (DataObjects::iterator i = _objects.begin(); i != _objects.end(); i++)
   {
     copy->_objects.push_back((*i)->copy());
@@ -469,6 +490,7 @@ void DataRobot::resetTo(const DataRobot *robot)
   _pose = robot->_pose;
   _name = robot->_name;
   _selfCollide = robot->_selfCollide;
+  _guide = _guideLook->start();
 
   if (_controller != NULL)
     _controller->resetTo(robot->_controller);
@@ -512,4 +534,20 @@ void DataRobot::keepForView()
   for (auto *g : _geoms)     g->keepForView();
   for (auto *s : _sensors)   s->keepForView();
   for (auto *a : _actuators) a->keepForView();
+  _viewGuide = _guide;
+}
+
+const DataGuide* DataRobot::guideLook() const
+{
+  return _guideLook;
+}
+
+void DataRobot::setGuide(const Guide &marks)
+{
+  _guide = marks;
+}
+
+const Guide& DataRobot::guide() const
+{
+  return ViewCopy::inUse() ? _viewGuide : _guide;
 }

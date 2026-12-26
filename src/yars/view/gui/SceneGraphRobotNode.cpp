@@ -32,6 +32,9 @@ SceneGraphRobotNode::SceneGraphRobotNode(
     }
   }
 
+  if (robot->g_size() > 0)
+    _marks = std::make_unique<SceneGraphGuide>(robot, root, sm);
+
   // visualise muscles
   for (auto a = robot->a_begin(); a != robot->a_end(); ++a)
   {
@@ -72,6 +75,7 @@ void SceneGraphRobotNode::update()
   for (auto &o : _objects)   if (o) o->update();
   for (auto &o : _sensors)   if (o) o->update();
   for (auto &o : _actuators) if (o) o->update();
+  if (_marks) _marks->update();
 }
 
 void SceneGraphRobotNode::reset()

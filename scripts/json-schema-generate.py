@@ -111,9 +111,14 @@ READS = {
                                    "back")},
     "body": "name:s selfCollide:b >box >sphere >cylinder >capsule "
             ">composite >ply",
-    "robot": "name:s >pose >body >sensors >actuators >controller "
+    "robot": "name:s >pose >body >sensors >actuators >controller >guide "
              "font:s size:i colour:c",
     "controller": "module:s frequency:i >parameter target:s precision:i >use",
+    "guide": "visualise:b size:n >object >arrow >ring >path",
+    "arrow": "visualise:b x:n y:n seconds:n colour:c",
+    "ring": "visualise:b angle:n colour:c",
+    "path": "visualise:b width:n colour:c >waypoint",
+    "waypoint": "x:n y:n",
     "parameter": "name:s value:snb",
     "source": "name:s",
     "destination": "name:s",
@@ -232,6 +237,23 @@ RULES = {
     ("pid", "size"): {"type": "integer", "minimum": 1},
     ("size", "width"): {"type": "integer", "minimum": 1},
     ("size", "height"): {"type": "integer", "minimum": 1},
+    ("guide", "size"): {
+        "type": "number", "minimum": 0,
+        "description": "In m. The ring and all widths follow from it; if "
+                       "missing, the height of the object at the start."},
+    ("arrow", "x"): {"type": "number",
+                     "description": "Wanted velocity at the start in m/s."},
+    ("arrow", "y"): {"type": "number",
+                     "description": "Wanted velocity at the start in m/s."},
+    ("arrow", "seconds"): {
+        "type": "number", "minimum": 0, "default": 1,
+        "description": "The arrow is as long as the way of this time."},
+    ("ring", "angle"): {
+        "type": "number",
+        "description": "Where the front shall point at the start, in "
+                       "degrees from the x axis towards the y axis."},
+    ("path", "width"): {"type": "number", "minimum": 0,
+                        "description": "In m."},
 }
 
 elements = collections.defaultdict(lambda: {

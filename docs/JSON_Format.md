@@ -437,6 +437,39 @@ rescales raw values into the controller's range. **The order of the
 `sensors` and `actuators` arrays defines the controller channel
 order** — this is why they are ordered tagged arrays.
 
+#### `guide`: where a robot shall go
+
+A robot can show on the ground where it shall go. Every key may be left out:
+
+```json
+"guide": {
+  "object_name": "main body",
+  "size": 0.3,
+  "arrow": { "x": 0.3, "y": 0.15, "seconds": 1, "colour": "#FF5A36F2" },
+  "ring":  { "angle": 45, "colour": "#B8F04AF2" },
+  "path":  {
+    "width": 0.03, "colour": "#FFFFFFB0",
+    "waypoint": [ { "x": 0, "y": 0 }, { "x": 1, "y": 0.5 }, { "x": 2, "y": 0 } ]
+  }
+}
+```
+
+- `arrow` is the wanted velocity: `x` and `y` in m/s along the axes of the
+  world. It is as long as the way of `seconds`.
+- `ring` goes round the robot; its tip shows where the front shall point, at
+  `angle` degrees from the x axis towards the y axis.
+- `path` is a line through its waypoints, in m, in the world.
+- `object` is the body that arrow and ring go along with, the first one of the
+  robot if missing. From `size`, in m, follow the ring and all widths; if
+  missing it is the height of this body at the start.
+- `"visualise": false` hides one of the three, or all if it stands in `guide`.
+
+It is only drawn. The physics does not change, and a controller has to read the
+values to follow them. They hold at the start and after each reset; a client
+changes them with `SET TARGET` and `SET PATH`, see
+[Communication.md](Communication.md). It can also do that for a robot without
+`guide`. An example is `xml/braitenberg_guide.json`.
+
 ### `logging`
 
 Loggers select values (`object`, `sensor`, `actuator`, `controller`

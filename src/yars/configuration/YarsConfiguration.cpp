@@ -98,6 +98,8 @@ void YarsConfiguration::init(int argc, char **argv)
   // Always printed: clients read this line through a pipe, and learn from it
   // that YARS knows the commands for the solver iterations.
   cout << "solver iterations " << __YARS_GET_SOLVER_ITERATIONS << endl;
+  // The same for SET TARGET, GET TARGET, SET PATH and GET PATH.
+  cout << "takes targets and paths" << endl;
 
   if (getUsePrintConfiguration() && Y_GET_DEBUG_LEVEL != YARS_FATAL)
   {

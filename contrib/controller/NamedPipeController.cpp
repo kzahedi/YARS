@@ -13,6 +13,10 @@
 #define __SEED_STRING          "RANDOM SEED"
 #define __SET_SOLVER_ITERATIONS_STRING "SET SOLVER ITERATIONS"
 #define __GET_SOLVER_ITERATIONS_STRING "GET SOLVER ITERATIONS"
+#define __SET_TARGET_STRING "SET TARGET"
+#define __SET_PATH_STRING "SET PATH"
+#define __GET_TARGET_STRING "GET TARGET"
+#define __GET_PATH_STRING "GET PATH"
 
 #define __ACTUATORS            1000
 #define __SENSORS              1001
@@ -21,6 +25,10 @@
 #define __RESET                1004
 #define __SET_SOLVER_ITERATIONS 1005
 #define __GET_SOLVER_ITERATIONS 1006
+#define __SET_TARGET 1010
+#define __SET_PATH 1011
+#define __GET_TARGET 1012
+#define __GET_PATH 1013
 #define __RANDOM_SEED          1007
 
 // How long to wait for a client that has nothing more to say after QUIT
@@ -104,6 +112,36 @@ void NamedPipeController::update()
         if(debug) cout << "sending solver iterations " << getSolverIterations() << endl;
         pipe << getSolverIterations();
         break;
+      case __SET_TARGET:
+        pipe >> values;
+        if (debug)
+          cout << "received a target with " << values.size() << " values" << endl;
+        if (!Guide::isValidTarget(values))
+          YarsErrorHandler::push("NamedPipeController controller::update: \"%s\" takes the velocity along x and y and a direction, or nothing, but received %d values or one that is no number",
+                                 s.c_str(), (int)values.size());
+        setTarget(values);
+        break;
+      case __SET_PATH:
+        pipe >> values;
+        if (debug)
+          cout << "received a path with " << values.size() << " values" << endl;
+        if (!Guide::isValidPath(values))
+          YarsErrorHandler::push("NamedPipeController controller::update: \"%s\" takes x and y of 2 to %d points, or nothing, but received %d values or one that is no number",
+                                 s.c_str(), (int)Guide::MOST_PATH_VALUES / 2, (int)values.size());
+        setPath(values);
+        break;
+      case __GET_TARGET:
+        if (debug)
+          cout << "sending the target" << endl;
+        values = guide().target;
+        pipe << values;
+        break;
+      case __GET_PATH:
+        if (debug)
+          cout << "sending the path" << endl;
+        values = guide().path ? *guide().path : vector<double>();
+        pipe << values;
+        break;
       case __QUIT:
         if(debug) cout << "received quit" << endl;
         setQuit();
@@ -169,6 +207,10 @@ void NamedPipeController::init()
   commands[__SEED_STRING]          = __RANDOM_SEED;
   commands[__SET_SOLVER_ITERATIONS_STRING] = __SET_SOLVER_ITERATIONS;
   commands[__GET_SOLVER_ITERATIONS_STRING] = __GET_SOLVER_ITERATIONS;
+  commands[__SET_TARGET_STRING] = __SET_TARGET;
+  commands[__SET_PATH_STRING] = __SET_PATH;
+  commands[__GET_TARGET_STRING] = __GET_TARGET;
+  commands[__GET_PATH_STRING] = __GET_PATH;
 
   if(debug) printSensorMotorConfiguration();
 

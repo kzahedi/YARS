@@ -74,6 +74,12 @@ class Client:
         n = struct.unpack("<i", self.receive(4))[0]
         return self.receive(8 * n)
 
+    def values(self, command):
+        self.send(text(command))
+        self.label(b"D")
+        n = struct.unpack("<i", self.receive(4))[0]
+        return list(struct.unpack(f"<{n}d", self.receive(8 * n)))
+
     def move(self, *motors):
         self.send(text("ACTUATORS") + doubles(motors))
 
@@ -405,6 +411,94 @@ class SolverIterationsOverThePipe(unittest.TestCase):
                 code, said = yars.end()
                 self.assertNotEqual(code, 0)
                 self.assertRegex(said, rf"SET SOLVER ITERATIONS.*from 1 to 10000.*received {iterations}\b")
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class Guide(unittest.TestCase):
+    """The wanted movement: from the robot file, from the client, and back again."""
+
+    TARGET, WAY = [0.4, -0.2, 30.0], [0.0, 0.0, 1.0, 0.5, 2.0, 0.0]
+
+    def each(self):
+        for file, connect in ((TCP, Yars.connect), (PIPE, Yars.connect_pipe)):
+            yield file, connect
+
+    def guided(self, file):
+        data = robot(file, 10)
+        data["yars"]["robots"][0]["guide"] = {
+            "arrow": {"x": 0.1, "y": 0.2}, "ring": {"angle": -15},
+            "path": {"waypoint": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]}}
+        return data
+
+    def test_nothing_is_wanted_without_the_element(self):
+        for file, connect in self.each():
+            with self.subTest(over=file.stem), Yars(robot(file, 10)) as yars:
+                client = connect(yars)
+                self.assertEqual((client.values("GET TARGET"), client.values("GET PATH")), ([], []))
+
+    def test_the_client_reads_what_the_file_says_and_what_was_set(self):
+        for file, connect in self.each():
+            with self.subTest(over=file.stem), Yars(self.guided(file)) as yars:
+                client = connect(yars)
+                self.assertEqual(client.values("GET TARGET"), [0.1, 0.2, -15])
+                self.assertEqual(client.values("GET PATH"), [1, 2, 3, 4])
+                client.send(text("SET TARGET") + doubles(self.TARGET))
+                self.assertEqual(client.values("GET TARGET"), self.TARGET)
+                self.assertEqual(client.values("GET PATH"), [1, 2, 3, 4])
+                client.send(text("SET PATH") + doubles(self.WAY))
+                client.move(0, 0)
+                self.assertEqual(client.values("GET TARGET"), self.TARGET)
+                self.assertEqual(client.values("GET PATH"), self.WAY)
+                client.send(text("SET TARGET") + doubles([]) + text("SET PATH") + doubles([]))
+                client.move(0, 0)
+                self.assertEqual((client.values("GET TARGET"), client.values("GET PATH")), ([], []))
+
+    def test_a_reset_brings_back_what_the_file_says(self):
+        with Yars(self.guided(TCP)) as yars:
+            client = yars.connect()
+            client.send(text("SET TARGET") + doubles(self.TARGET) + text("SET PATH") + doubles([]))
+            client = yars.restart(client, (0, 0))
+            self.assertEqual(client.values("GET TARGET"), [0.1, 0.2, -15])
+            self.assertEqual(client.values("GET PATH"), [1, 2, 3, 4])
+
+    def test_each_robot_has_its_own(self):
+        with Yars(twice(robot(TCP, 10))) as yars:
+            first, second = yars.connect(), yars.connect()
+            first.send(text("SET TARGET") + doubles(self.TARGET))
+            first.move(0, 0)
+            self.assertEqual(second.values("GET TARGET"), [])
+            second.move(0, 0)
+            self.assertEqual(first.values("GET TARGET"), self.TARGET)
+
+    def test_the_physics_is_the_same(self):
+        def run(data):
+            with Yars(robot(TCP, 10)) as yars:
+                client = yars.connect()
+                client.send(data)
+                return drive(client)
+
+        self.assertEqual(run(text("SET TARGET") + doubles(self.TARGET) + text("SET PATH") + doubles(self.WAY)), run(b""))
+
+    def test_values_that_are_not_allowed_end_yars(self):
+        nan = float("nan")
+        cases = [("SET TARGET", v) for v in ([1.0], [1.0, 2.0, 3.0, 4.0], [1.0, nan, 0.0])]
+        cases += [("SET PATH", v) for v in ([1.0, 2.0], [1.0, 2.0, 3.0], [0.0, 0.0, nan, 1.0], [0.0] * 20002)]
+        for file, connect in self.each():
+            for command, values in cases:
+                with self.subTest(command, values=values[:4], over=file.stem), Yars(robot(file, 10)) as yars:
+                    client = connect(yars)
+                    threading.Thread(target=client.send, args=(text(command) + doubles(values),), daemon=True).start()
+                    code, said = yars.end()
+                    self.assertNotEqual(code, 0)
+                    self.assertRegex(said, rf'"{command}" takes .*received {len(values)} values')
+
+    def test_an_object_that_does_not_exist_is_named(self):
+        data = robot(TCP, 10)
+        data["yars"]["robots"][0]["guide"] = {"object_name": "nose"}
+        with Yars(data) as yars:
+            code, said = yars.end()
+            self.assertNotEqual(code, 0)
+            self.assertIn('guide: object is "nose"', said)
 
 
 def processor_seconds(process):

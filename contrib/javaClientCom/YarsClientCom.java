@@ -161,6 +161,37 @@ public class YarsClientCom
     return _socket.receiveInteger();
   }
 
+  /**
+   * Where the robot shall go, drawn on the ground: the velocity along x and y in
+   * m/s and where the front shall point, in degrees. An empty vector takes it away.
+   */
+  public void setTarget(Vector<Double> target)
+  {
+    _socket.sendString("SET TARGET");
+    _socket.sendDoubleVector(target);
+  }
+
+  public Vector<Double> getTarget() throws CommunicationException
+  {
+    _socket.sendString("GET TARGET");
+    return _socket.receiveDoubleVector();
+  }
+
+  /**
+   * A line on the ground: x and y of each point in m. An empty vector takes it away.
+   */
+  public void setPath(Vector<Double> path)
+  {
+    _socket.sendString("SET PATH");
+    _socket.sendDoubleVector(path);
+  }
+
+  public Vector<Double> getPath() throws CommunicationException
+  {
+    _socket.sendString("GET PATH");
+    return _socket.receiveDoubleVector();
+  }
+
   public int numberOfSensors()
   {
     return _sensors.size();

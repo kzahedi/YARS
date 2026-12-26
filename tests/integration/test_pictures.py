@@ -308,6 +308,58 @@ class RecordingsOfTheGround(Visible):
         self.assertGreater(sum(difference(here.colour(i, j), moved.colour(i, j)) > 30 for j in range(HEIGHT) for i in range(WIDTH)), 0.02 * WIDTH * HEIGHT, "nothing is painted on it")
 
 
+class RecordingsOfAGuide(Visible):
+    """The arrow, the ring and the line of the element "guide", seen from above."""
+
+    ARROW, RING, PATH = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+
+    def seen(self, name, guide):
+        """For each of the three colours the middle of its pixels in m, x and y, and their number."""
+        scene = json.loads(json.dumps(BALL))
+        scene["yars"]["environment"] = {"gravitation": {"x": 0, "y": 0, "z": 0}}
+        ball = scene["yars"]["robots"][0]
+        ball["body"]["sphere"][0]["pose"] = {"x": 1, "y": 0, "z": 0.5}
+        ball["guide"] = guide
+        height = 10
+        # Not quite straight down: such a camera has no way up, and its direction is rounded.
+        scene["yars"]["screens"]["screen"]["camera"] = {"position": {"x": 0.9, "y": 0, "z": height}, "lookAt": {"x": 1, "y": 0, "z": 0}}
+        picture = Picture(record(self.folder / name, scene, 5)[-1])
+        metre = HEIGHT / 2 / math.tan(OPENING / 2) / height  # pixels; x points up in the picture, y to the left
+        places = {colour: [] for colour in (self.ARROW, self.RING, self.PATH)}
+        for y in range(HEIGHT):
+            for x in range(WIDTH):
+                for colour, found in places.items():
+                    if difference(picture.colour(x, y), colour) < 60:
+                        found.append((1 + (HEIGHT / 2 - y - 0.5) / metre, (WIDTH / 2 - x - 0.5) / metre))
+        return [(sum(p[0] for p in f) / len(f), sum(p[1] for p in f) / len(f), len(f)) if f else (0, 0, 0) for f in places.values()]
+
+    def guide(self, arrow=(1, 0), angle=0, **more):
+        return {"size": 1.0, "arrow": {"x": arrow[0], "y": arrow[1], "colour": "#FF0000"}, "ring": {"angle": angle, "colour": "#00FF00"},
+                "path": {"colour": "#0000FF", "width": 0.1, "waypoint": [{"x": 0, "y": -2}, {"x": 2, "y": -2}]}, **more}
+
+    def test_they_are_where_they_belong(self):
+        for i, (arrow, angle) in enumerate((((1, 0), 0), ((0, 1), 90), ((-1, 0), -90))):
+            with self.subTest(arrow=arrow, angle=angle):
+                a, r, p = self.seen(f"guide {i}", self.guide(arrow, angle))
+                self.assertGreater(min(a[2], r[2], p[2]), 20)
+                away = (a[0] - 1, a[1])  # from the ball to the middle of the arrow
+                length = math.hypot(*away)
+                self.assertGreater(length, 0.8)
+                self.assertGreater((away[0] * arrow[0] + away[1] * arrow[1]) / length, 0.99)
+                tip = (r[0] - 1, r[1])  # the ring is even, so its middle is pulled to where its tip is
+                front = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
+                self.assertGreater((tip[0] * front[0] + tip[1] * front[1]) / math.hypot(*tip), 0.9)
+                self.assertAlmostEqual(p[0], 1, delta=0.1)
+                self.assertAlmostEqual(p[1], -2, delta=0.1)
+
+    def test_a_quicker_target_has_a_longer_arrow(self):
+        slow, quick = (self.seen(f"speed {v}", self.guide((v, 0)))[0][2] for v in (0.5, 1.5))
+        self.assertGreater(quick, 1.5 * slow)
+
+    def test_it_can_be_switched_off(self):
+        self.assertEqual([n for *_, n in self.seen("off", self.guide(visualise=False))], [0, 0, 0])
+
+
 @unittest.skipUnless(PROBE.is_file(), "no probe")
 class Viewing(Visible):
 

@@ -77,6 +77,14 @@ class YarsNamedPipeCom
     void setSolverIterations(int iterations);
     int  getSolverIterations();
 
+    // Where the robot shall go, drawn on the ground: the velocity along x and y in
+    // m/s and where the front shall point, in degrees; and x and y of each point of
+    // a path in m. Empty vectors take them away.
+    void setTarget(const std::vector<double> &target);
+    void setPath(const std::vector<double> &path);
+    std::vector<double> getTarget();
+    std::vector<double> getPath();
+
     void name(string *name);
     void configuration(string *configurationString);
     void data(string *dataString);

@@ -255,6 +255,48 @@ int YarsClientCom::getSolverIterations() noexcept(false)
   return iterations;
 }
 
+void YarsClientCom::setTarget(const std::vector<double> &target) noexcept(false)
+{
+  std::vector<double> values = target;
+  __talk([&]
+  {
+    _socket << "SET TARGET";
+    _socket << values;
+  });
+}
+
+std::vector<double> YarsClientCom::getTarget() noexcept(false)
+{
+  std::vector<double> values;
+  __talk([&]
+  {
+    _socket << "GET TARGET";
+    _socket >> values;
+  });
+  return values;
+}
+
+void YarsClientCom::setPath(const std::vector<double> &path) noexcept(false)
+{
+  std::vector<double> values = path;
+  __talk([&]
+  {
+    _socket << "SET PATH";
+    _socket << values;
+  });
+}
+
+std::vector<double> YarsClientCom::getPath() noexcept(false)
+{
+  std::vector<double> values;
+  __talk([&]
+  {
+    _socket << "GET PATH";
+    _socket >> values;
+  });
+  return values;
+}
+
 void YarsClientCom::name(string *name)
 {
   *name = _name;

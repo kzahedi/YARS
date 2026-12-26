@@ -4,6 +4,7 @@
 #include <yars/configuration/data/DataRobot.h>
 #include <yars/view/gui/SceneGraphProximitySensor.h>
 #include <yars/view/gui/SceneGraphLDRSensor.h>
+#include <yars/view/gui/SceneGraphGuide.h>
 #include <yars/view/gui/SceneGraphObjectNode.h>
 
 #include <OGRE/Ogre.h>
@@ -28,6 +29,7 @@ private:
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _objects;
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _sensors;
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _actuators;
+  std::unique_ptr<SceneGraphGuide> _marks;
   std::vector<string> _osd;
 };
 

@@ -4,6 +4,7 @@
 set(GUI_SOURCES SdlWindow.cpp
                 SceneGraph.cpp
                 SceneGraphRobotNode.cpp
+                SceneGraphGuide.cpp
                 SceneGraphMuscleNode.cpp
                 SceneGraphObjectFactory.cpp
                 SceneGraphCapsuleNode.cpp
