@@ -27,11 +27,10 @@ void LoggingModuleController::useVariable(string variable)
   if(controller->getLoggable(variable, v))
   {
     stringstream oss;
-    for(int i = 0; i < (int)v.size() - 1; i++)
+    for(int i = 0; i < (int)v.size(); i++)
     {
       oss.str("");
-      oss << _data->target() << " " << variable << " " << (i);
-      oss << _data->target() << " " << variable << " " << v.size();
+      oss << _data->target() << " " << variable << " " << i;
       _variables.push_back(oss.str());
     }
   }

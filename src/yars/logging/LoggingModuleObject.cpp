@@ -13,13 +13,18 @@ LoggingModuleObject::LoggingModuleObject(DataLoggingObject *data)
 
 void LoggingModuleObject::useVariable(string variable)
 {
-  string v = _name + " " + variable;
-  _variables.push_back(v);
-
-  if(variable == "x")     addMethod(&LoggingModule::getObjectX);
-  if(variable == "y")     addMethod(&LoggingModule::getObjectY);
-  if(variable == "z")     addMethod(&LoggingModule::getObjectZ);
-  if(variable == "alpha") addMethod(&LoggingModule::getObjectAlpha);
-  if(variable == "beta")  addMethod(&LoggingModule::getObjectBeta);
-  if(variable == "gamma") addMethod(&LoggingModule::getObjectGamma);
+  if     (variable == "x")     addMethod(&LoggingModule::getObjectX);
+  else if(variable == "y")     addMethod(&LoggingModule::getObjectY);
+  else if(variable == "z")     addMethod(&LoggingModule::getObjectZ);
+  else if(variable == "alpha") addMethod(&LoggingModule::getObjectAlpha);
+  else if(variable == "beta")  addMethod(&LoggingModule::getObjectBeta);
+  else if(variable == "gamma") addMethod(&LoggingModule::getObjectGamma);
+  else
+  {
+    // A column without values would move all others
+    cerr << "WARNING: logging of object '" + _name + "': use is \"" + variable +
+            "\", but must be one of x, y, z, alpha, beta, gamma — it is left out\n";
+    return;
+  }
+  _variables.push_back(_name + " " + variable);
 }

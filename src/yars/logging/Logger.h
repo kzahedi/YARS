@@ -3,6 +3,7 @@
 
 #include "LoggingModule.h"
 
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,9 @@ class Logger : public std::vector<string>
     virtual void close()  = 0;
 
   protected:
+    // Says so if the file cannot be written, instead of logging into nothing
+    static void openFile(ofstream &file, const string &name);
+
     std::vector<LoggingModule*> _modules;
 };
 
