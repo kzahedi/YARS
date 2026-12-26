@@ -6,7 +6,6 @@ Robots::Robots()
 {
   _reset = false;
   _quit  = false;
-  _seed  = -1;
   DataRobots *robots = __YARS_GET_ROBOTS;
   if (robots == NULL) return;
 
@@ -27,7 +26,6 @@ void Robots::postPhysicsUpdate()
     robot->postPhysicsUpdate();
     _reset |= robot->isReset();
     _quit  |= robot->isQuit();
-    if (_seed == -1) _seed = robot->seed();
   }
 }
 
@@ -48,15 +46,5 @@ bool Robots::isQuit()
 
 void Robots::reset()
 {
-  if (_seed != -1)
-  {
-    // HIER RANDOM SEED SETZEN
-  }
   for (auto &robot : *this) robot->reset();
-  _seed = -1;
-}
-
-int Robots::seed()
-{
-  return _seed;
 }

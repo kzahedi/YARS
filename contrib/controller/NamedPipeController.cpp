@@ -1,6 +1,8 @@
 #include "NamedPipeController.h"
 #include <stdio.h>
 
+#include <algorithm>
+
 #include <yars/util/YarsErrorHandler.h>
 
 #define __ACTUATORS_STRING     "ACTUATORS"
@@ -8,6 +10,7 @@
 #define __QUIT_STRING          "QUIT"
 #define __CONFIGURATION_STRING "CONFIGURATION"
 #define __RESET_STRING         "RESET"
+#define __SEED_STRING          "RANDOM SEED"
 #define __SET_SOLVER_ITERATIONS_STRING "SET SOLVER ITERATIONS"
 #define __GET_SOLVER_ITERATIONS_STRING "GET SOLVER ITERATIONS"
 
@@ -18,6 +21,10 @@
 #define __RESET                1004
 #define __SET_SOLVER_ITERATIONS 1005
 #define __GET_SOLVER_ITERATIONS 1006
+#define __RANDOM_SEED          1007
+
+// How long to wait for a client that has nothing more to say after QUIT
+#define __QUIT_MILLISECONDS    1000
 
 using namespace std;
 
@@ -27,18 +34,26 @@ void NamedPipeController::update()
   bool motorCommandsGiven = false;
   stringstream oss;
   string s;
+  vector<double> values;
   int iterations = 0;
 
   unsetStatus();
+  seed = -1; // only what the client sends now
 
   while(!motorCommandsGiven && !isQuit())
   {
+    // QUIT is carried out after one more physics step. A controller that is as
+    // fast as the physics is asked once more then. Older clients answer, others
+    // only wait for the end.
+    if(quitReceived && !pipe.readable(__QUIT_MILLISECONDS)) return;
     pipe >> s;
     switch(commands[s])
     {
       case __ACTUATORS:
         if(debug) cout << "receiving motors" << endl;
-        pipe >> motors;
+        pipe >> values;
+        // Values that are missing stay as they were, those that are too many do nothing.
+        copy_n(values.begin(), min(values.size(), motors.size()), motors.begin());
         if(debug)
         {
           cout << "values: ";
@@ -66,6 +81,15 @@ void NamedPipeController::update()
         if(debug) cout << "received reset" << endl;
         setReset();
         break;
+      case __RANDOM_SEED:
+        pipe >> seed;
+        if(debug) cout << "received random seed " << seed << endl;
+        if(seed < 0)
+        {
+          YarsErrorHandler::push("NamedPipeController controller::update: \"%s\" takes a whole number from 0 on, but received %d",
+              s.c_str(), seed);
+        }
+        break;
       case __SET_SOLVER_ITERATIONS:
         pipe >> iterations;
         if(debug) cout << "received solver iterations " << iterations << endl;
@@ -83,6 +107,7 @@ void NamedPipeController::update()
       case __QUIT:
         if(debug) cout << "received quit" << endl;
         setQuit();
+        quitReceived = true;
         break;
       case __CONFIGURATION:
         if(debug) cout << "sending configuration" << endl;
@@ -98,6 +123,9 @@ void NamedPipeController::init()
 {
   parameter.set("debug", debug, false);
   parameter.set("name",  name,  "yars-pipe");
+
+  seed         = -1; // not set
+  quitReceived = false;
 
   if(debug)
   {
@@ -138,6 +166,7 @@ void NamedPipeController::init()
   commands[__QUIT_STRING]          = __QUIT;
   commands[__CONFIGURATION_STRING] = __CONFIGURATION;
   commands[__RESET_STRING]         = __RESET;
+  commands[__SEED_STRING]          = __RANDOM_SEED;
   commands[__SET_SOLVER_ITERATIONS_STRING] = __SET_SOLVER_ITERATIONS;
   commands[__GET_SOLVER_ITERATIONS_STRING] = __GET_SOLVER_ITERATIONS;
 

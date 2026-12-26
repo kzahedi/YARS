@@ -2,6 +2,11 @@ package org.yars.examples;
 
 import org.yars.communication.*;
 
+/** Without arguments it connects to a YARS that listens on port 4500. With
+ * arguments it starts them as YARS, for example
+ *   bin/yars --xml xml/braitenberg_controller_tcpip.json
+ * and also starts the robot again from time to time.
+ */
 public class Braitenberg
 {
 
@@ -30,8 +35,15 @@ public class Braitenberg
     try
     {
       YarsClientCom ycc = new YarsClientCom();
-      ycc.connect();
-      do
+      if(argv.length > 0)
+      {
+        ycc.connect(new ProcessBuilder(argv).redirectErrorStream(true).start().getInputStream());
+      }
+      else
+      {
+        ycc.connect();
+      }
+      while(count <= 10000)
       {
         ycc.update();
         l1 = ycc.getSensorValue(0, 0);
@@ -47,15 +59,16 @@ public class Braitenberg
         ycc.setMotorValue(0, 0, leftOutput);
         ycc.setMotorValue(1, 0, rightOutput);
         count++;
-        if(count > 10000)
-        {
-          ycc.sendQuit();
-        }
-        if(count % 500 == 0)
+        if(argv.length > 0 && count % 500 == 0)
         {
           ycc.sendReset();
         }
-      } while(ycc.reset());
+      }
+      ycc.sendQuit();
+    }
+    catch(java.io.IOException e)
+    {
+      e.printStackTrace();
     }
     catch(CommunicationException ce)
     {

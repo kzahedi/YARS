@@ -31,6 +31,15 @@ bool YarsNamedPipeCom::reset()
 void YarsNamedPipeCom::update()
 {
   __sendMotorCommand();
+  if(_reset)
+  {
+    // YARS resets after these values, or, if the controller is as fast as the
+    // physics, after the next ones. If they are not needed they are lost with
+    // the pipe.
+    __sendMotorCommand();
+    _namedPipe.reopen();
+    _reset = false;
+  }
   __receiveSensorData();
 }
 
@@ -45,11 +54,13 @@ void YarsNamedPipeCom::init(const string name)
 void YarsNamedPipeCom::sendReset()
 {
   _namedPipe << "RESET";
+  _reset = true;
 }
 
 void YarsNamedPipeCom::sendQuit()
 {
   _namedPipe << "QUIT";
+  _end = true;
 }
 
 void YarsNamedPipeCom::setSolverIterations(int iterations)

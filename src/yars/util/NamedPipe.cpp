@@ -14,6 +14,7 @@
 
 
 #if !defined(_MSC_VER) && !defined(_WIN32)
+#  include <poll.h>
 #  include <sys/time.h>
 #endif // _MSC_VER
 
@@ -32,9 +33,8 @@
 #define __DOUBLE_VECTOR  'D'
 #define __INTEGER_VECTOR 'I'
 
-# ifndef MSG_WAITALL
-#  define MSG_WAITALL 0x0008
-# endif
+// How long a client waits for the new pipes after a reset
+#define __REOPEN_MILLISECONDS 60000
 
 
 using namespace std;
@@ -57,14 +57,59 @@ inline void __printBytes(char c)
 
 NamedPipe::NamedPipe()
 {
-  _fdIn  = -1;
-  _fdOut = -1;
+  _fdIn    = -1;
+  _fdOut   = -1;
+  _created = false;
   YarsErrorHandler::instance();
 }
 
 NamedPipe::~NamedPipe()
 {
   closePipe();
+}
+
+void NamedPipe::__write(const char *bytes, size_t n) const
+{
+  while(n > 0)
+  {
+    ssize_t r = write(_fdOut, bytes, n);
+    if(r < 0)
+    {
+      if(errno == EINTR) continue;
+      YarsErrorHandler::push("NamedPipe: cannot write: %s", strerror(errno));
+    }
+    bytes += r;
+    n     -= r;
+  }
+}
+
+// It never sees an end: the pipes are open in both directions on both sides, so
+// it waits for the rest of a message, and also for a client that is gone.
+void NamedPipe::__read(char *bytes, size_t n) const
+{
+  while(n > 0)
+  {
+    ssize_t r = read(_fdIn, bytes, n);
+    if(r <= 0)
+    {
+      if(r < 0 && errno == EINTR) continue;
+      YarsErrorHandler::push("NamedPipe: cannot read: %s", r < 0 ? strerror(errno) : "the pipe is closed");
+    }
+    bytes += r;
+    n     -= r;
+  }
+}
+
+bool NamedPipe::readable(int milliseconds) const
+{
+  struct pollfd p;
+  p.fd      = _fdIn;
+  p.events  = POLLIN;
+  p.revents = 0;
+  int r;
+  do { r = poll(&p, 1, milliseconds); }
+  while(r < 0 && errno == EINTR);
+  return r != 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -87,7 +132,7 @@ const NamedPipe& NamedPipe::operator<<(const Buffer &b) const
     buf[1 + i] = b[i];
   }
 
-  write(_fdOut, buf, b.size()+1);
+  __write(buf, b.size() + 1);
 
   return *this;
 }
@@ -101,51 +146,43 @@ const NamedPipe& NamedPipe::operator>>(Buffer &b) const
   char buf[__BUFFER_SIZE];
   char type[1];
   char sizeBytes[4];
-  int r           = 0;
-  int size        = -1;
-  int readBytes   = 0;
-  int toread      = 0;
+  int number       = 0; // of the values that follow
+  size_t valueSize = 0;
 
-  read(_fdIn, type, 1);
+  __read(type, 1);
   ((NamedPipe*)this)->__check(b.label, type[0]);
 
   switch(type[0])
   {
-    case __STRING_VALUE:
-      read(_fdIn, sizeBytes, 4);
-      for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
-      ((NamedPipe*)this)->__coneverToInt(sizeBytes, &size);
-      break;
-    case __INTEGER_VECTOR:
-      read(_fdIn, sizeBytes, 4);
-      for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
-      ((NamedPipe*)this)->__coneverToInt(sizeBytes, &size);
-      size *= sizeof(int);
-      break;
-    case __DOUBLE_VECTOR:
-      read(_fdIn, sizeBytes, 4);
-      for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
-      ((NamedPipe*)this)->__coneverToInt(sizeBytes, &size);
-      size *= sizeof(double);
-      break;
-    case __INTEGER_VALUE:
-      size = sizeof(int);
-      break;
-    case __DOUBLE_VALUE:
-      size = sizeof(double);
-      break;
+    case __STRING_VALUE:   valueSize = 1;              break;
+    case __INTEGER_VECTOR: valueSize = sizeof(int);    break;
+    case __DOUBLE_VECTOR:  valueSize = sizeof(double); break;
+    case __INTEGER_VALUE:  valueSize = sizeof(int);    break;
+    case __DOUBLE_VALUE:   valueSize = sizeof(double); break;
   }
 
-  readBytes = 0;
-  while(readBytes < size)
+  if(type[0] == __INTEGER_VALUE || type[0] == __DOUBLE_VALUE)
   {
-    toread = MIN(size - readBytes, __BUFFER_SIZE);
-    r = read(_fdIn, buf, toread);
-    readBytes += r;
-    for(int i = 0; i < r; i++)
+    number = 1;
+  }
+  else
+  {
+    __read(sizeBytes, 4);
+    for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
+    ((NamedPipe*)this)->__coneverToInt(sizeBytes, &number);
+    if(number < 0)
     {
-      b.push_back(buf[i]);
+      YarsErrorHandler::push("NamedPipe: received the impossible length %d", number);
     }
+  }
+
+  size_t missing = number * valueSize;
+  while(missing > 0)
+  {
+    size_t toread = MIN(missing, (size_t)__BUFFER_SIZE);
+    __read(buf, toread);
+    b.insert(b.end(), buf, buf + toread);
+    missing -= toread;
   }
 
   return *this;
@@ -467,7 +504,7 @@ void NamedPipe::__check(const char a, const char b)
       oss << "<integer vector> '" << __INTEGER_VECTOR << "'";
       break;
     default:
-      oss << "<unknown \"" << (int)b << "\">";
+      oss << "<unknown \"" << (int)a << "\">";
       break;
   }
   oss << " but received ";
@@ -483,13 +520,13 @@ void NamedPipe::__check(const char a, const char b)
       oss << "<string value> '" << __STRING_VALUE << "'";
       break;
     case __DOUBLE_VECTOR:
-      oss << "<double vector> '" << __DOUBLE_VALUE << "'";
+      oss << "<double vector> '" << __DOUBLE_VECTOR << "'";
       break;
     case __INTEGER_VECTOR:
       oss << "<integer vector> '" << __INTEGER_VECTOR << "'";
       break;
     default:
-      oss << "<unknown \"" << b << "\">";
+      oss << "<unknown \"" << (int)b << "\">";
       break;
   }
   YarsErrorHandler::push(oss.str());
@@ -498,17 +535,40 @@ void NamedPipe::__check(const char a, const char b)
 
 
 
-void NamedPipe::closePipe()
+void NamedPipe::__closeFiles()
 {
-  if(_created)
-  {
-    close(_fdIn);
-    close(_fdOut);
-  }
-  unlink(_inName.c_str());
-  unlink(_outName.c_str());
+  if(_fdIn  != -1) close(_fdIn);
+  if(_fdOut != -1) close(_fdOut);
   _fdIn  = -1;
   _fdOut = -1;
+}
+
+void NamedPipe::closePipe()
+{
+  __closeFiles();
+  unlink(_inName.c_str());
+  unlink(_outName.c_str());
+}
+
+void NamedPipe::reopen()
+{
+  // The old pipe is still open here, so a new one cannot have the same number.
+  // YARS creates "-out" last.
+  struct stat before, now;
+  if(fstat(_fdIn, &before) < 0)
+  {
+    YarsErrorHandler::push("NamedPipe: cannot open the pipes again, they were not open");
+  }
+  for(int i = 0; stat(_outName.c_str(), &now) < 0 || now.st_ino == before.st_ino; i++)
+  {
+    if(i == __REOPEN_MILLISECONDS)
+    {
+      YarsErrorHandler::push("NamedPipe: no new pipe \"%s\" after the reset", _outName.c_str());
+    }
+    usleep(1000);
+  }
+  __closeFiles();
+  init(_inName.substr(0, _inName.size() - strlen("-in")), false);
 }
 
 void NamedPipe::init(string name, bool create)

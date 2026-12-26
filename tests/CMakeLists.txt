@@ -91,3 +91,14 @@ endif()
 
 # Enable testing
 enable_testing()
+# The C++ clients for test_communication.py
+if(YARS_BUILD_CPP_CLIENT)
+  add_executable(cpp_client_tcp integration/cpp_client.cpp)
+  target_link_libraries(cpp_client_tcp YarsClientCom YarsRobotController YarsConfiguration YarsUtil pthread)
+  add_executable(cpp_client_pipe integration/cpp_client.cpp)
+  target_compile_definitions(cpp_client_pipe PRIVATE USE_PIPE)
+  target_link_libraries(cpp_client_pipe YarsNamedPipeCom YarsRobotController YarsConfiguration YarsUtil)
+  if(TARGET test_communication)
+    add_dependencies(test_communication cpp_client_tcp cpp_client_pipe)
+  endif()
+endif()

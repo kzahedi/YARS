@@ -29,6 +29,7 @@ class NamedPipeController: public RobotController
     void       __configuration();
 
     bool                  debug;
+    bool                  quitReceived;
     string                name;
     NamedPipe             pipe;
     CommunicationCommands commands;

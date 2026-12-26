@@ -21,12 +21,10 @@ class Robots : public std::vector<std::unique_ptr<Robot>>
 
     bool isReset();
     bool isQuit();
-    int  seed();
 
   private:
     bool _reset;
     bool _quit;
-    int  _seed;
 
 };
 

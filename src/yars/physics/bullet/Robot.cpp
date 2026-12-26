@@ -14,7 +14,6 @@ Robot::Robot(DataRobot *robot)
   _controllerFrequency = 1;
   _reset = false;
   _quit = false;
-  _seed = -1;
 
   __createBody();
   __createActuators();
@@ -104,7 +103,12 @@ void Robot::controllerUpdate()
       Data::instance()->current()->simulator()->setSolverIterations(_controller->getSolverIterations());
       _reset = _controller->isReset();
       _quit = _controller->isQuit();
-      _seed = _controller->getSeed();
+      // It is used with the next reset, see RuntimeControl::reset, like a seed
+      // of the robot file.
+      if (_controller->getSeed() != -1)
+      {
+        Data::instance()->current()->simulator()->setRandomSeed(_controller->getSeed());
+      }
       if (!_reset && !_quit)
       {
         _controller->setMotorValues(_data->av_begin(), _data->av_end());
@@ -183,17 +187,11 @@ bool Robot::isQuit()
   return _quit;
 }
 
-int Robot::seed()
-{
-  return _seed;
-}
-
 void Robot::reset()
 {
   for (auto &o : _objects)   o->reset();
   for (auto &a : _actuators) a->reset();
   for (auto &s : _sensors)   s->reset();
-  _seed = -1;
 
   if (_controller)
   {
