@@ -44,7 +44,6 @@ World::World()
   _world->setGravity(btVector3(x, y, z));
   _world->getWorldInfo().m_gravity.setValue(x, y, z);
 
-  _world->getSolverInfo().m_numIterations = Data::instance()->current()->simulator()->getSolverIterations();
 #else  // USE_SOFT_BODIES
   _world = new btDiscreteDynamicsWorld(_dispatcher, _broadphase, _solver, _collisionConfiguration);
   double x = Data::instance()->current()->environment()->gravitation(0);
@@ -52,7 +51,6 @@ World::World()
   double z = Data::instance()->current()->environment()->gravitation(2);
 
   _world->setGravity(btVector3(x, y, z));
-  _world->getSolverInfo().m_numIterations = Data::instance()->current()->simulator()->getSolverIterations();
 #endif // USE_SOFT_BODIES
 
   // btThreadSupportInterface* thread = __createSolverThreadSupport(4);
@@ -79,6 +77,8 @@ World *World::reset()
 
 void World::step(double stepSize)
 {
+  // Read in every step, since it can change while the simulation runs.
+  _world->getSolverInfo().m_numIterations = __YARS_GET_SOLVER_ITERATIONS;
   _world->stepSimulation(__YARS_GET_STEP_SIZE, 10, __YARS_GET_STEP_SIZE);
 }
 

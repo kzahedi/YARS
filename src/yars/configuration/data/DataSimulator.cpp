@@ -148,3 +148,8 @@ int DataSimulator::getSolverIterations()
 {
   return _solverIterations;
 }
+
+void DataSimulator::setSolverIterations(int iterations)
+{
+  _solverIterations = iterations;
+}

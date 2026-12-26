@@ -92,6 +92,9 @@ class DataSimulator : public DataNode
     void setRandomSeed(int seed);
     int  getRandomSeed();
     int  getSolverIterations();
+
+    /** Takes effect with the next physics step and stays after a reset. */
+    void setSolverIterations(int iterations);
     DataSimulator* copy();
 
 
