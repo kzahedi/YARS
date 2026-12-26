@@ -87,8 +87,11 @@ SdlWindow::SdlWindow(int index)
   _ctrlPressed = false;
   _altPressed = false;
   _metaPressed = false;
+  _textOverlay = NULL;
+  _followableObject = NULL;
   _moved = false;
   _movedAtStep = 0;
+  _textScale = 0;
   // Auto-enable image capture if frames directory is specified
   string framesDir = __YARS_GET_FRAMES_DIRECTORY;
   _imgCaptureRunning = (framesDir.length() > 0);
@@ -290,6 +293,10 @@ void SdlWindow::step()
     __captureImageFrame();
 
   // Swap SDL buffers
+#ifdef __APPLE__
+  // With several windows the current one is the one drawn last.
+  SDL_GL_MakeCurrent(_sdlWindow, _glContext);
+#endif
   SDL_GL_SwapWindow(_sdlWindow);
 }
 
@@ -374,19 +381,12 @@ void SdlWindow::handleEvent(SDL_Event &event)
       break;
     case SDL_WINDOWEVENT_CLOSE:
       // The simulation ends when the last window is closed, see YarsViewModel.
-      _closed = true;
-      SDL_HideWindow(_sdlWindow);
+      __hide();
       break;
     case SDL_WINDOWEVENT_RESIZED:
-      _window->resize(event.window.data1, event.window.data2);
-      _window->windowMovedOrResized();
-      const Ogre::Real aspectRatio = Ogre::Real(_viewport->getActualWidth()) / Ogre::Real(_viewport->getActualHeight());
-      _camera->setAspectRatio(aspectRatio);
-
-      Ogre::Real x = _viewport->getActualWidth() - 10;
-      Ogre::Real y = 10;
-      if (_index == 0 && _textOverlay)
-        _textOverlay->setPosition(_legendString, x, y);
+    case SDL_WINDOWEVENT_SIZE_CHANGED:
+    case SDL_WINDOWEVENT_DISPLAY_CHANGED: // it may have more or fewer pixels per point
+      __fitToWindow();
       break;
     }
     // case SDL_MULTIGESTURE:
@@ -399,6 +399,27 @@ void SdlWindow::handleEvent(SDL_Event &event)
   }
 }
 
+void SdlWindow::__hide()
+{
+  _closed = true;
+  SDL_HideWindow(_sdlWindow);
+  _window->setActive(false); // Ogre need not draw it any more
+}
+
+void SdlWindow::__fitToWindow()
+{
+  int width = 0;
+  int height = 0;
+  SDL_GetWindowSize(_sdlWindow, &width, &height); // in points
+  if (width == 0 || height == 0)
+    return;
+  _window->resize(width, height);
+  _window->windowMovedOrResized();
+  const Ogre::Real aspectRatio = Ogre::Real(_viewport->getActualWidth()) / Ogre::Real(_viewport->getActualHeight());
+  _camera->setAspectRatio(aspectRatio);
+  __fitText();
+}
+
 SdlWindow::~SdlWindow()
 {
   // cout << "destructor" << endl;
@@ -407,6 +428,19 @@ SdlWindow::~SdlWindow()
 }
 
 static const int SAMPLES_PER_PIXEL = 4;
+
+int SdlWindow::_nrOfWindows = 0;
+
+bool SdlWindow::__willFilm()
+{
+  if (_imgCaptureRunning)
+    return true;
+#ifdef USE_CAPTURE_VIDEO
+  return __YARS_GET_USE_CAPTURE_CL || Data::instance()->current()->screens()->recording()->size() > 0;
+#else  // USE_CAPTURE_VIDEO
+  return false;
+#endif // USE_CAPTURE_VIDEO
+}
 
 void SdlWindow::__setupSDL()
 {
@@ -423,6 +457,17 @@ void SdlWindow::__setupSDL()
   // Smooth edges. Ogre is asked for the same below.
   SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
   SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, SAMPLES_PER_PIXEL);
+#ifdef __APPLE__
+  // All windows show the same scene, so they need the same meshes and textures.
+  SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, _index > 0 ? 1 : 0);
+#endif
+
+  // All pixels of a screen with a high resolution are used, unless pictures are
+  // saved: those have exactly the size that was asked for, from the first to the
+  // last one.
+  Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL;
+  if (!__willFilm())
+    flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
 
   if (__YARS_GET_USE_WINDOW_GEOMETRY)
   {
@@ -431,7 +476,7 @@ void SdlWindow::__setupSDL()
                                   _windowConfiguration->geometry.y(),
                                   _windowConfiguration->geometry.width(),
                                   _windowConfiguration->geometry.height(),
-                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
+                                  flags);
   }
   else
   {
@@ -440,8 +485,10 @@ void SdlWindow::__setupSDL()
                                   SDL_WINDOWPOS_CENTERED,
                                   _windowConfiguration->geometry.width(),
                                   _windowConfiguration->geometry.height(),
-                                  SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL);
+                                  flags);
   }
+
+  _nrOfWindows++;
 
   if (_sdlWindow == NULL)
   {
@@ -468,8 +515,8 @@ void SdlWindow::__setupSDL()
   }
 
   // Create OpenGL context for all platforms
-  SDL_GLContext glcontext = SDL_GL_CreateContext(_sdlWindow);
-  if (glcontext == NULL)
+  _glContext = SDL_GL_CreateContext(_sdlWindow);
+  if (_glContext == NULL)
   {
     printf("SDL_GL_CreateContext failed: %s\n", SDL_GetError());
     return;
@@ -500,7 +547,7 @@ void SdlWindow::__setupSDL()
 #ifdef __WINDOWS__
   params["externalGLControl"] = "1";
   // only supported for Win32 on Ogre 1.8 not on other platforms (documentation needs fixing to accurately reflect this)
-  params["externalGLContext"] = Ogre::StringConverter::toString((unsigned long)glcontext);
+  params["externalGLContext"] = Ogre::StringConverter::toString((unsigned long)_glContext);
   params["externalWindowHandle"] = Ogre::StringConverter::toString((unsigned long)syswm_info.info.win.window);
 #endif
 #ifdef __linux__
@@ -515,6 +562,8 @@ void SdlWindow::__setupSDL()
   params["externalWindowHandle"] = OSX_cocoa_view(syswm_info);
   params["macAPI"] = "cocoa";
   params["macAPICocoaUseNSView"] = "true";
+  // Else Ogre cannot change between the contexts of several windows.
+  params["currentGLContext"] = "true";
 #endif
 
   params["FSAA"] = std::to_string(SAMPLES_PER_PIXEL);
@@ -545,8 +594,10 @@ void SdlWindow::__setupSDL()
   oss.str("");
   oss << "YARS Camera" << _index;
   _camera = _sceneManager->createCamera(oss.str());
-  _camera->setNearClipDistance(0.01f);
-  _camera->setFarClipDistance(1000000.0f);
+  // The nearer the first of the two, the less exact is the depth far away, and
+  // surfaces close to each other flicker. The corners of the sky are 7 km away.
+  _camera->setNearClipDistance(0.05f);
+  _camera->setFarClipDistance(10000.0f);
 
   // Create camera scene node and attach camera to it (modern OGRE API)
   oss.str("");
@@ -589,6 +640,8 @@ void SdlWindow::__setupSDL()
   Ogre::ColourValue fadeColour(0.1, 0.1, 0.5); // Dark blue background for contrast
   // _sceneManager->setFog(Ogre::FOG_EXP2, fadeColour, 0.001, 500.0, 1000.0);
   _viewport->setBackgroundColour(fadeColour);
+  // The text is made for the size of the first window.
+  _viewport->setOverlaysEnabled(_index == 0);
 
   // Use RTSS scheme so SGTechniqueResolverListener generates shaders for GL3+ core profile
   _viewport->setMaterialScheme(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
@@ -650,12 +703,7 @@ void SdlWindow::setupOSD()
     return;
 
   Colour osdColour = _data->osdTimeFontColour();
-  std::vector<std::string> fonts;
-  auto fontOfHeight = [&fonts](const std::string &name, int height) {
-    fonts.push_back(TextOverlay::fontOfHeight(name, height));
-    return fonts.back();
-  };
-  string osdFont = fontOfHeight(_data->osdTimeFontName(), _data->osdTimeFontSize());
+  string osdFont = _data->osdTimeFontName();
   string fontsize;
 
   stringstream oss;
@@ -689,10 +737,10 @@ void SdlWindow::setupOSD()
   if (_index == 0 && _textOverlay)
     _textOverlay->addTextBox(_statsString, "", 10, 40, 100, 20,
                              Ogre::ColourValue(osdColour.red(), osdColour.green(), osdColour.blue(), osdColour.alpha()),
-                             fontOfHeight(_data->osdTimeFontName(), 16), "16");
+                             _data->osdTimeFontName(), "16");
 
   osdColour = _data->osdRobotFontColour();
-  osdFont = fontOfHeight(_data->osdRobotFontName(), _data->osdRobotFontSize());
+  osdFont = _data->osdRobotFontName();
   oss.str("");
   oss << _data->osdRobotFontSize();
   fontsize = oss.str();
@@ -713,33 +761,81 @@ void SdlWindow::setupOSD()
     _textOverlay->addTextBox(_legendString,
                              "^0YARS, Zahedi", _viewport->getActualWidth() - 10, 10, 15, 10,
                              Ogre::ColourValue(46.0 / 255.0, 72.0 / 255.0, 92.0 / 255.0, LEGEND_OPACITY),
-                             fontOfHeight("Legend", LEGEND_HEIGHT), std::to_string(LEGEND_HEIGHT));
+                             "Legend", std::to_string(LEGEND_HEIGHT));
     _textOverlay->alignRight(_legendString);
   }
 
+  _texts = {{_timeString,   _data->osdTimeFontName(),  _data->osdTimeFontSize()},
+            {_statsString,  _data->osdTimeFontName(),  16},
+            {_robotString,  _data->osdRobotFontName(), _data->osdRobotFontSize()},
+            {_legendString, "Legend",                  LEGEND_HEIGHT}};
+  __fitText();
+  __showText();
+}
+
+void SdlWindow::__fitText()
+{
+  if (_textOverlay == NULL)
+    return;
+
+  int width = 0;
+  int height = 0;
+  SDL_GetWindowSize(_sdlWindow, &width, &height);
+  if (height == 0)
+    return;
+  // Pixels per point: the text shall be as large on a screen with a high
+  // resolution as on any other, and as sharp as that screen allows.
+  const float scale = (float)_viewport->getActualHeight() / (float)height;
+
+  if (scale != _textScale)
+  {
+    _textScale = scale;
+    _textOverlay->setScale(scale);
+    for (const Text &t : _texts)
+    {
+      const int pixels = (int)round(t.height * scale);
+      const std::string font = TextOverlay::fontOfHeight(t.font, pixels);
+      __prepareFont(font);
+      _textOverlay->setFont(t.id, font, pixels);
+    }
+  }
+  _textOverlay->setPosition(_legendString, _viewport->getActualWidth() - 10 * scale, 10 * scale);
+}
+
+void SdlWindow::__showText()
+{
+  if (_textOverlay == NULL)
+    return;
+  const bool all = _windowConfiguration->onScreenDisplay;
+  _textOverlay->show(_timeString,   all && _windowConfiguration->osdElapsedTime);
+  _textOverlay->show(_statsString,  all && _windowConfiguration->osdFramePerSecond);
+  _textOverlay->show(_robotString,  all && _windowConfiguration->osdRobotInformation);
+  _textOverlay->show(_legendString, all);
+}
+
+void SdlWindow::__prepareFont(const std::string &fname)
+{
   // Fix font materials: RTSS generates a bad technique (lighting=on, no texture)
   // for font materials. Remove it so the overlay falls back to the base technique
   // (lighting=off, alpha_blend, with font texture) which renders correctly.
   const std::string rtssScheme = Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME;
-  for (const std::string &fname : fonts) {
-    auto font = Ogre::FontManager::getSingleton().getByName(fname, "General");
-    if (!font) continue;
-    font->load();
-    auto mat = font->getMaterial();
-    if (!mat) continue;
-    // Remove any bad RTSS technique
-    for (unsigned short t = mat->getNumTechniques(); t-- > 0;) {
-      if (mat->getTechnique(t)->getSchemeName() == rtssScheme)
-        mat->removeTechnique(t);
-    }
-    // Ensure base technique pass has correct settings
-    if (mat->getNumTechniques() > 0 && mat->getTechnique(0)->getNumPasses() > 0) {
-      auto *pass = mat->getTechnique(0)->getPass(0);
-      pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
-      pass->setDepthCheckEnabled(false);
-      pass->setDepthWriteEnabled(false);
-      pass->setLightingEnabled(false);
-    }
+  auto font = Ogre::FontManager::getSingleton().getByName(fname, "General");
+  if (!font) return;
+  font->load();
+  auto mat = font->getMaterial();
+  if (!mat) return;
+  // Remove any bad RTSS technique
+  for (unsigned short t = mat->getNumTechniques(); t-- > 0;) {
+    if (mat->getTechnique(t)->getSchemeName() == rtssScheme)
+      mat->removeTechnique(t);
+  }
+  // Ensure base technique pass has correct settings
+  if (mat->getNumTechniques() > 0 && mat->getTechnique(0)->getNumPasses() > 0) {
+    auto *pass = mat->getTechnique(0)->getPass(0);
+    pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
+    pass->setDepthCheckEnabled(false);
+    pass->setDepthWriteEnabled(false);
+    pass->setLightingEnabled(false);
   }
 }
 
@@ -753,8 +849,6 @@ void SdlWindow::quit()
   if (_captureRunning)
     __closeMovie();
 #endif // USE_CAPTURE_VIDEO
-  // SDL_DestroyWindow(_sdlWindow);
-  SDL_Quit();
 }
 
 void SdlWindow::__processKeyEvent(char chr, int mod)
@@ -774,7 +868,7 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
     // was already invoked by handleKeyEvent via the shortcut function pointer
     // and set __YARS_SET_EXIT(true); we also close this window so the GUI
     // tears down cleanly on the next event-pump tick.
-    _closed = true;
+    __hide();
     break;
   case YarsKeyFunction::PrintViewPoint:
     ConsoleView::printViewpoint(_windowConfiguration->cameraPosition, _windowConfiguration->cameraLookAt);
@@ -818,7 +912,7 @@ void SdlWindow::__processKeyEvent(char chr, int mod)
     __toggleFollowing();
     break;
   case YarsKeyFunction::CloseWindow:
-    _closed = true;
+    __hide();
     break;
     // case YarsKeyFunction::ToggleTraces:
     // _windowConfiguration->useTraces = !_windowConfiguration->useTraces;
@@ -1188,4 +1282,8 @@ void SdlWindow::close()
   _ogreHandler = NULL;  // might have to be removed from ogre first
 
   SDL_DestroyWindow(_sdlWindow);
+
+  // It ends SDL for all windows, so only the last one may call it.
+  if (--_nrOfWindows == 0)
+    SDL_Quit();
 }

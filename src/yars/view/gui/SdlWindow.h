@@ -53,6 +53,15 @@ public:
 private:
     void __osd();
     void __setupSDL();
+    // True if pictures or a video will be saved.
+    bool __willFilm();
+    // No longer visible and not drawn any more.
+    void __hide();
+    // Everything that depends on the size of the window or on the screen it is on.
+    void __fitToWindow();
+    void __fitText();
+    void __showText();
+    void __prepareFont(const std::string &fname);
     void __processKeyEvent(char, int);
     void __toggleWriteFrames();
     // void __openNewWindow();
@@ -131,6 +140,9 @@ private:
     string _timeString;
     string _robotString;
     string _legendString;
+    struct Text { string id; string font; int height; }; // height in points
+    std::vector<Text> _texts;
+    float _textScale;
 
     OgreHandler *_ogreHandler;
 
@@ -155,6 +167,7 @@ private:
     Ogre::Vector3 _initialCameraLookAt;
     Uint32 _windowID;
     SDL_Window *_sdlWindow;
+    SDL_GLContext _glContext;
     bool _moved; // the camera, at least once
     std::chrono::steady_clock::time_point _movedAtTime;
     unsigned long _movedAtStep;
@@ -163,6 +176,7 @@ private:
     bool _closed;
 
     static bool _simulationRunning;
+    static int _nrOfWindows;
 };
 
 } // namespace yars
