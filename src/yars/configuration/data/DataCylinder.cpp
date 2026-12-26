@@ -118,7 +118,7 @@ DataCylinder *DataCylinder::_copy()
   copy->setName(name());
   for (int i = 0; i < 3; i++)
     copy->_texture[i] = _texture[i];
-  // if(_mesh != NULL) copy->_mesh = _mesh->copy();
+  for(auto mesh : _meshes) copy->_meshes.push_back(mesh->copy());
   return copy;
 }
 

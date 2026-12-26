@@ -123,7 +123,7 @@ DataBox* DataBox::_copy()
   copy->setPhysics(_physics->copy());
   copy->setName(_name);
   copy->_isSoft = _isSoft;
-  // if(_mesh != NULL) copy->_mesh = _mesh->copy();
+  for(auto mesh : _meshes) copy->_meshes.push_back(mesh->copy());
   for(int i = 0; i < 6; i++) copy->_texture[i] = _texture[i];
   return copy;
 }

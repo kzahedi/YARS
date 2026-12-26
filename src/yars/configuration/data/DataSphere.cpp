@@ -102,7 +102,7 @@ DataSphere* DataSphere::_copy()
   copy->setPhysics(_physics->copy());
   copy->setName(name());
   copy->_texture = _texture;
-  // if(_mesh != NULL) copy->_mesh = _mesh->copy();
+  for(auto mesh : _meshes) copy->_meshes.push_back(mesh->copy());
   return copy;
 }
 
