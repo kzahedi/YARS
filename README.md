@@ -30,6 +30,13 @@ types, and ships with a JSON Schema for live validation in VS Code.
 How to talk to a running YARS: [docs/Communication.md](docs/Communication.md).
 A humanoid robot with 31 joints to begin with: [docs/Humanoid.md](docs/Humanoid.md).
 
+![A robot with its marks on the ground](docs/pictures/guide.jpg)
+
+Any robot can show on the ground where it shall go: an arrow for the wanted
+velocity, a ring with a tip for the wanted direction, and a path. They are set
+in the JSON file ([`guide`](docs/JSON_Format.md#guide-where-a-robot-shall-go))
+or by a client while it runs.
+
 ```bash
 ./bin/yars --xml xml/braitenberg.json                 # run a simulation
 python3 scripts/json-schema-check.py my.json          # validate a config
