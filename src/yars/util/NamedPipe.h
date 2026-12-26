@@ -95,6 +95,19 @@ class NamedPipe
      */
     void init(const std::string name, bool create);
 
+    /** \brief Client function to open the pipes again.
+     *
+     * YARS removes its pipes with a reset and creates new ones with the same
+     * names. This function waits for them.
+     */
+    void reopen();
+
+    /** \brief Whether there is something to read.
+     *
+     * \param[in] integer milliseconds, how long to wait for it at most
+     */
+    bool readable(int milliseconds) const;
+
 
     /** \brief Send a string.
      *
@@ -406,6 +419,10 @@ class NamedPipe
     void closePipe();
 
   private:
+    void __write(const char *bytes, size_t n) const;
+    void __read(char *bytes, size_t n) const;
+    void __closeFiles();
+
     const NamedPipe& operator<<(const Buffer&) const;
     const NamedPipe& operator>>(Buffer&) const;
 

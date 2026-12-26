@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include <stdexcept>
 
 #if defined(_MSC_VER) || defined(_WIN32)
 #  include <winsock2.h>
@@ -42,6 +43,23 @@ class Buffer : public std::vector<char>
 };
 
 
+/** \brief Something went wrong with the connection. what() says it in words.
+ **/
+class SocketException : public std::runtime_error
+{
+  public:
+    explicit SocketException(const std::string &what) : std::runtime_error(what) {}
+};
+
+/** \brief The other side has closed the connection or is gone.
+ **/
+class SocketClosed : public SocketException
+{
+  public:
+    explicit SocketClosed(const std::string &what) : SocketException(what) {}
+};
+
+
 /** \brief TCP/IP Socket communication.
  *
  * This class implements the basic TCP/IP socket communication for clients and
@@ -66,6 +84,9 @@ class Buffer : public std::vector<char>
  *
  * Communication is coded in little endian, i.e. for integers and floating
  * points number, the low byte is send first.
+ *
+ * All functions except close() throw a SocketException if they cannot do their
+ * work, for example because something else was received than awaited.
  **/
 class Socket
 {
@@ -419,9 +440,19 @@ class Socket
      */
     const Socket& operator>>(std::vector<double>&) const;
 
+    /** \brief Whether there is something to receive.
+     *
+     * Also true if the other side has closed the connection.
+     * \param[in] integer milliseconds, how long to wait for it at most
+     */
+    bool readable(int milliseconds) const;
+
     void close();
 
   private:
+    void __send(const char *bytes, size_t n) const;
+    void __receive(char *bytes, size_t n) const;
+
     const Socket& operator<<(const Buffer&) const;
     const Socket& operator>>(Buffer&) const;
 

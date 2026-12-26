@@ -62,7 +62,7 @@ target_link_libraries(YarsControllerTCPIP
   YarsUtil
   YarsConfiguration
   YarsRobotController
-
+  ${CMAKE_DL_LIBS}
   )
 
 OPTION(YARS_USE_MATLAB_CONTROLLER "Compile MATLAB Controller" OFF)

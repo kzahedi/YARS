@@ -2,6 +2,10 @@
 
 #include <yars/util/YarsErrorHandler.h>
 
+#include <algorithm>
+#include <map>
+
+#include <dlfcn.h>
 #include <stdio.h>
 
 #define __ACTUATORS_STRING "ACTUATORS"
@@ -24,9 +28,42 @@
 #define __SET_SOLVER_ITERATIONS 1007
 #define __GET_SOLVER_ITERATIONS 1008
 
+// How long to wait for a client that has nothing more to say after QUIT
+#define __QUIT_MILLISECONDS 1000
+
 using namespace std;
 
+// The last port for each first port to try. A client may wait for a number that
+// it does not know yet, so a port is not used again after a reset.
+static map<int, int> lastPorts;
+
+// The controller is unloaded with each reset. This keeps lastPorts.
+static void __stayLoaded()
+{
+  Dl_info self;
+  if (dladdr((void *)&lastPorts, &self) != 0)
+    dlopen(self.dli_fname, RTLD_LAZY | RTLD_NODELETE);
+}
+
 void TCPIP::update()
+{
+  try
+  {
+    __commands();
+  }
+  catch (const SocketClosed &e)
+  {
+    // After RESET and QUIT there is nothing left to talk about.
+    if (!resetReceived && !quitReceived)
+      YarsErrorHandler::push("TCPIP controller::update: the client is gone without RESET or QUIT (%s)", e.what());
+  }
+  catch (const SocketException &e)
+  {
+    YarsErrorHandler::push("TCPIP controller::update: %s", e.what());
+  }
+}
+
+void TCPIP::__commands()
 {
   if (isQuit())
     return;
@@ -34,9 +71,11 @@ void TCPIP::update()
   stringstream oss;
   string s;
   string message;
+  vector<double> values;
   int iterations = 0;
 
   unsetStatus();
+  seed = -1; // only what the client sends now
 
   if (log)
   {
@@ -49,6 +88,11 @@ void TCPIP::update()
 
   while (!motorCommandsGiven && !isQuit())
   {
+    // RESET and QUIT are carried out after one more physics step. A controller
+    // that is as fast as the physics is asked once more then. Older clients
+    // answer, others only wait for the end.
+    if (quitReceived && !socket.readable(__QUIT_MILLISECONDS))
+      return;
     socket >> s;
     if (debug)
       cout << "received \"" << s << "\"" << endl;
@@ -57,7 +101,9 @@ void TCPIP::update()
     case __ACTUATORS:
       if (debug)
         cout << "receiving motors" << endl;
-      socket >> motors;
+      socket >> values;
+      // Values that are missing stay as they were, those that are too many do nothing.
+      copy_n(values.begin(), min(values.size(), motors.size()), motors.begin());
       if (debug)
       {
         cout << "motors: ";
@@ -85,11 +131,15 @@ void TCPIP::update()
       if (debug)
         cout << "received reset" << endl;
       setReset();
+      resetReceived = true;
       break;
     case __RANDOM_SEED:
-      if (debug)
-        cout << "random seed set" << endl;
       socket >> seed;
+      if (debug)
+        cout << "received random seed " << seed << endl;
+      if (seed < 0)
+        YarsErrorHandler::push("TCPIP controller::update: \"%s\" takes a whole number from 0 on, but received %d",
+                               s.c_str(), seed);
       break;
     case __MESSAGE:
       if (debug)
@@ -118,6 +168,7 @@ void TCPIP::update()
       if (debug)
         cout << "received quit" << endl;
       setQuit();
+      quitReceived = true;
       break;
     case __CONFIGURATION:
       if (debug)
@@ -146,11 +197,23 @@ void TCPIP::init()
   parameter.set("name", name, "TCP/IP communication");
 
   seed = -1; // not set
+  resetReceived = false;
+  quitReceived = false;
 
   if (log)
     logFile.open("tcpip_sensor_actuator.log");
 
-  port = socket.accept(port);
+  __stayLoaded();
+  int &last = lastPorts[port];
+  try
+  {
+    port = socket.accept(last == 0 || last == 65535 ? port : last + 1);
+  }
+  catch (const SocketException &e)
+  {
+    YarsErrorHandler::push("TCPIP controller::init: %s", e.what());
+  }
+  last = port;
   cout << "opened port " << port << endl;
 
   if (debug)
@@ -193,6 +256,7 @@ void TCPIP::init()
   commands[__CONFIGURATION_STRING] = __CONFIGURATION;
   commands[__RESET_STRING] = __RESET;
   commands[__MESSAGE_STRING] = __MESSAGE;
+  commands[__SEED_STRING] = __RANDOM_SEED;
   commands[__SET_SOLVER_ITERATIONS_STRING] = __SET_SOLVER_ITERATIONS;
   commands[__GET_SOLVER_ITERATIONS_STRING] = __GET_SOLVER_ITERATIONS;
 
@@ -238,6 +302,7 @@ void TCPIP::__configuration()
         oss << "NAME " << name;
         socket << oss.str();
       }
+      oss.str("");
       oss << "INTERNAL DOMAIN " << d.min << " " << d.max;
       socket << oss.str();
       oss.str("");

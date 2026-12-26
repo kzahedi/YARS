@@ -27,11 +27,14 @@ class TCPIP: public RobotController
 
   private:
     virtual void update();
+    void       __commands();
     void       __configuration();
 
     int                   port;
     bool                  debug;
     bool                  log;
+    bool                  resetReceived;
+    bool                  quitReceived;
     string                name;
     Socket                socket;
     CommunicationCommands commands;

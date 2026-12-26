@@ -9,6 +9,7 @@
 #include <sys/types.h>
 
 #if !defined(_MSC_VER) && !defined(_WIN32)
+#  include <poll.h>
 #  include <sys/time.h>
 #endif // _MSC_VER
 
@@ -27,9 +28,12 @@
 #define __DOUBLE_VECTOR  'D'
 #define __INTEGER_VECTOR 'I'
 
-# ifndef MSG_WAITALL
-#  define MSG_WAITALL 0x0008
+// macOS does not know it, there it is an option of the socket
+# ifndef MSG_NOSIGNAL
+#  define MSG_NOSIGNAL 0
 # endif
+
+#define __HIGHEST_PORT   65535
 
 
 using namespace std;
@@ -62,98 +66,163 @@ Socket::~Socket()
   close();
 }
 
+/** \brief What the operating system says about the last error
+ **/
+static string __reason(const string &what)
+{
+  return what + ": " + strerror(errno);
+}
+
+static void __setOptions(int sock)
+{
+  int flag = 1;
+  if (setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, (char *) &flag, sizeof(int)) < 0)
+  {
+    throw SocketException(__reason("Socket: cannot set TCP_NODELAY"));
+  }
+#ifdef SO_NOSIGPIPE
+  // Otherwise the program ends without a word if it sends to somebody who is gone.
+  setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, (char *) &flag, sizeof(int));
+#endif
+}
+
 /** \brief Function for the client
- *
- *  Closes sockets, if they are still open.
  **/
 void Socket::connect(const std::string host, const int port)
 {
   struct hostent *h;
-  struct in_addr **addr_list;
-  int flag = 1;
 
-  if ((_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0 )
+  close();
+
+  if ((h = gethostbyname(host.c_str())) == NULL || h->h_addrtype != AF_INET)
   {
-    YarsErrorHandler::push("Socket::connect: ECHOCLNT: Error creating listening socket.\n");
+    throw SocketException("Socket::connect: cannot resolve the name of the host \"" + host + "\"");
   }
-
-  if ((h = gethostbyname(host.c_str())) == NULL)  // get the host info
-  {
-    YarsErrorHandler::push("Socket::connect: gethostbyname, cannot resolve hostname");
-  }
-
-  addr_list = (struct in_addr **)h->h_addr_list;
-
-#ifdef __APPLE__
-  if (inet_aton(inet_ntoa(*addr_list[0]), &_peer.sin_addr) <= 0)
-  {
-    YarsErrorHandler::push("Socket::connect: invalid address given.");
-  }
-#else
-  // to do
-#endif // __APPLE__
 
   memset(&_peer, 0, sizeof(_peer));
-  _peer.sin_family      = AF_INET;
-  _peer.sin_port        = htons(port);
+  _peer.sin_family = AF_INET;
+  _peer.sin_port   = htons(port);
+  memcpy(&_peer.sin_addr, h->h_addr_list[0], sizeof(_peer.sin_addr));
 
-  if ((_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0 )
+  if ((_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0)
   {
-    YarsErrorHandler::push("Socket::connect: Error creating listening socket.");
+    throw SocketException(__reason("Socket::connect: cannot create a socket"));
   }
 
-  if ( ::connect(_sock, (struct sockaddr *) &_peer, sizeof(_peer) ) < 0 )
+  if (::connect(_sock, (struct sockaddr *) &_peer, sizeof(_peer)) < 0)
   {
-    YarsErrorHandler::push("Socket::connect: Error calling connect()");
+    stringstream oss;
+    oss << "Socket::connect: cannot connect to port " << port << " of " << host;
+    string message = __reason(oss.str());
+    close();
+    throw SocketException(message);
   }
 
-  if(setsockopt(_sock, IPPROTO_TCP, TCP_NODELAY, (char *) &flag, sizeof(int)) < 0)
-  {
-    YarsErrorHandler::push("Socket::connect: Error setting setsockopt.");
-  }
+  __setOptions(_sock);
 }
 
 
 int Socket::accept(const int port)
 {
-  int flag = 1;
-  int p    = port - 1;
-  memset(&_peer, 0, sizeof(_peer));
-  _peer.sin_family      = AF_INET;
-  _peer.sin_addr.s_addr = htonl(INADDR_ANY);
+  int p = port;
 
-  if ((_mysock = socket(AF_INET, SOCK_STREAM, 0)) < 0 ) {
-    YarsErrorHandler::push("Socket::accept ECHOSERV: Error creating listening socket.");
-  }
+  close();
 
 #if defined(_MSC_VER) || defined(_WIN32)
   cout << "Socket not yet implemented in Windows version" << endl;
   exit(-1);
-#else
-  do { _peer.sin_port = htons(++p); }
-  while(::bind(_mysock, (struct sockaddr *) &_peer, sizeof(_peer)) < 0 );
 #endif
 
+  if ((_mysock = socket(AF_INET, SOCK_STREAM, 0)) < 0)
+  {
+    throw SocketException(__reason("Socket::accept: cannot create a socket"));
+  }
+
+  memset(&_peer, 0, sizeof(_peer));
+  _peer.sin_family      = AF_INET;
+  _peer.sin_addr.s_addr = htonl(INADDR_ANY);
+  _peer.sin_port        = htons(p);
+
+  while (::bind(_mysock, (struct sockaddr *) &_peer, sizeof(_peer)) < 0)
+  {
+    if (++p > __HIGHEST_PORT)
+    {
+      stringstream oss;
+      oss << "Socket::accept: no free port from " << port << " to " << __HIGHEST_PORT;
+      throw SocketException(__reason(oss.str()));
+    }
+    _peer.sin_port = htons(p);
+  }
+
+  if (listen(_mysock, 1) < 0) // only one connection on this port
+  {
+    throw SocketException(__reason("Socket::accept: cannot listen"));
+  }
+
+  // Said only now, so that a client that reads it can connect at once.
   cout << "  --> port " << p << " opened" << endl;
 
-  if ( listen(_mysock, 1) < 0 ) { // only one connection on this port
-    YarsErrorHandler::push("Socket::accept ECHOSERV: Error calling listen()");
-  }
-
-  if ( (_sock = ::accept(_mysock, NULL, NULL) ) < 0 ) { // ::accept != Socket::accept
-    YarsErrorHandler::push("Socket::accept ECHOSERV: Error calling accept()");
-  }
-
-  if (setsockopt(_sock, IPPROTO_TCP, TCP_NODELAY, (char *) &flag, sizeof(int)) < 0)
+  do { _sock = ::accept(_mysock, NULL, NULL); } // ::accept != Socket::accept
+  while (_sock < 0 && (errno == EINTR || errno == ECONNABORTED));
+  if (_sock < 0)
   {
-    YarsErrorHandler::push("Socket::connect: Error setting setsockopt on my socket.");
+    throw SocketException(__reason("Socket::accept: cannot take the client"));
   }
 
-  if(setsockopt(_mysock, IPPROTO_TCP, TCP_NODELAY, (char *) &flag, sizeof(int)) < 0)
-  {
-    YarsErrorHandler::push("Socket::connect: Error setting setsockopt on client socket.");
-  }
+  __setOptions(_sock);
   return p;
+}
+
+bool Socket::readable(int milliseconds) const
+{
+  struct pollfd p;
+  p.fd      = _sock;
+  p.events  = POLLIN;
+  p.revents = 0;
+  int r;
+  do { r = poll(&p, 1, milliseconds); }
+  while (r < 0 && errno == EINTR);
+  return r != 0;
+}
+
+void Socket::__send(const char *bytes, size_t n) const
+{
+  if (_sock == -1) throw SocketException("there is no connection");
+  while (n > 0)
+  {
+    ssize_t r = ::send(_sock, bytes, n, MSG_NOSIGNAL);
+    if (r < 0)
+    {
+      if (errno == EINTR) continue;
+      if (errno == EPIPE || errno == ECONNRESET)
+      {
+        throw SocketClosed("the other side closed the connection before it got its answer");
+      }
+      throw SocketException(__reason("cannot send"));
+    }
+    bytes += r;
+    n     -= r;
+  }
+}
+
+void Socket::__receive(char *bytes, size_t n) const
+{
+  if (_sock == -1) throw SocketException("there is no connection");
+  while (n > 0)
+  {
+    ssize_t r = recv(_sock, bytes, n, 0);
+    if (r == 0 || (r < 0 && errno == ECONNRESET))
+    {
+      throw SocketClosed("the other side closed the connection");
+    }
+    if (r < 0)
+    {
+      if (errno == EINTR) continue;
+      throw SocketException(__reason("cannot receive"));
+    }
+    bytes += r;
+    n     -= r;
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -176,7 +245,7 @@ const Socket& Socket::operator<<(const Buffer &b) const
     buf[1 + i] = b[i];
   }
 
-  send(_sock, buf.data(), b.size() + 1, 0);
+  __send(buf.data(), buf.size());
 
   return *this;
 }
@@ -191,51 +260,45 @@ const Socket& Socket::operator>>(Buffer &b) const
   char buf[__BUFFER_SIZE];
   char type[1];
   char sizeBytes[4];
-  int r           = 0;
-  int size        = -1;
-  int read        = 0;
-  int toread      = 0;
+  int number       = 0; // of the values that follow
+  size_t valueSize = 0;
 
-  recv(_sock, type, 1, MSG_WAITALL);
+  __receive(type, 1);
   ((Socket*)this)->__check(b.label, type[0]);
 
   switch(type[0])
   {
-    case __STRING_VALUE:
-      recv(_sock, sizeBytes, 4, MSG_WAITALL);
-      for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
-      ((Socket*)this)->__coneverToInt(sizeBytes, &size);
-      break;
-    case __INTEGER_VECTOR:
-      recv(_sock, sizeBytes, 4, MSG_WAITALL);
-      for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
-      ((Socket*)this)->__coneverToInt(sizeBytes, &size);
-      size *= sizeof(int);
-      break;
-    case __DOUBLE_VECTOR:
-      recv(_sock, sizeBytes, 4, MSG_WAITALL);
-      for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
-      ((Socket*)this)->__coneverToInt(sizeBytes, &size);
-      size *= sizeof(double);
-      break;
-    case __INTEGER_VALUE:
-      size = sizeof(int);
-      break;
-    case __DOUBLE_VALUE:
-      size = sizeof(double);
-      break;
+    case __STRING_VALUE:   valueSize = 1;              break;
+    case __INTEGER_VECTOR: valueSize = sizeof(int);    break;
+    case __DOUBLE_VECTOR:  valueSize = sizeof(double); break;
+    case __INTEGER_VALUE:  valueSize = sizeof(int);    break;
+    case __DOUBLE_VALUE:   valueSize = sizeof(double); break;
   }
 
-  read = 0;
-  while(read < size)
+  if(type[0] == __INTEGER_VALUE || type[0] == __DOUBLE_VALUE)
   {
-    toread = MIN(size - read, __BUFFER_SIZE);
-    r = recv(_sock, buf, toread, MSG_WAITALL);
-    read += r;
-    for(int i = 0; i < r; i++)
+    number = 1;
+  }
+  else
+  {
+    __receive(sizeBytes, 4);
+    for(int i = 0; i < 4; i++) b.push_back(sizeBytes[i]);
+    ((Socket*)this)->__coneverToInt(sizeBytes, &number);
+    if(number < 0)
     {
-      b.push_back(buf[i]);
+      stringstream oss;
+      oss << "received the impossible length " << number;
+      throw SocketException(oss.str());
     }
+  }
+
+  size_t missing = number * valueSize;
+  while(missing > 0)
+  {
+    size_t toread = MIN(missing, (size_t)__BUFFER_SIZE);
+    __receive(buf, toread);
+    b.insert(b.end(), buf, buf + toread);
+    missing -= toread;
   }
 
   return *this;
@@ -529,8 +592,30 @@ void Socket::__check(const char a, const char b)
 {
   if(a == b) return; // everything ok
   stringstream oss;
-  oss << "Socket communication error. Awaited ";
+  oss << "awaited ";
   switch(a)
+  {
+    case __DOUBLE_VALUE:
+      oss << "<double value> '"    << __DOUBLE_VALUE   << "'";
+      break;
+    case __INTEGER_VALUE:
+      oss << "<integer value> '"  << __INTEGER_VALUE  << "'";
+      break;
+    case __STRING_VALUE:
+      oss << "<string value> '"   << __STRING_VALUE   << "'";
+      break;
+    case __DOUBLE_VECTOR:
+      oss << "<double vector> '"   << __DOUBLE_VECTOR  << "'";
+      break;
+    case __INTEGER_VECTOR:
+      oss << "<integer vector> '" << __INTEGER_VECTOR << "'";
+      break;
+    default:
+      oss << "<unknown \"" << (int)a << "\">";
+      break;
+  }
+  oss << " but received ";
+  switch(b)
   {
     case __DOUBLE_VALUE:
       oss << "<double value> '"    << __DOUBLE_VALUE   << "'";
@@ -551,59 +636,18 @@ void Socket::__check(const char a, const char b)
       oss << "<unknown \"" << (int)b << "\">";
       break;
   }
-  oss << " but received ";
-  switch(b)
-  {
-    case __DOUBLE_VALUE:
-      oss << "<double value> '"    << __DOUBLE_VALUE   << "'";
-      break;
-    case __INTEGER_VALUE:
-      oss << "<integer value> '"  << __INTEGER_VALUE  << "'";
-      break;
-    case __STRING_VALUE:
-      oss << "<string value> '"   << __STRING_VALUE   << "'";
-      break;
-    case __DOUBLE_VECTOR:
-      oss << "<double vector> '"   << __DOUBLE_VALUE   << "'";
-      break;
-    case __INTEGER_VECTOR:
-      oss << "<integer vector> '" << __INTEGER_VECTOR << "'";
-      break;
-    default:
-      oss << "<unknown \"" << b << "\">";
-      break;
-  }
-  cerr << oss.str() << endl;
-  close();
+  throw SocketException(oss.str());
 }
 
 void Socket::close()
 {
-  if(_sock != -1)
-  {
-#ifdef __APPLE__
-     ::shutdown(_sock, SHUT_RDWR);
-#else
 #if defined(_MSC_VER) || defined(_WIN32)
-     closesocket(_sock);
-#  else
-     ::close(_sock);
-#  endif
-#endif // __APPLE__
-  }
-
-  if(_mysock != -1)
-  {
-#ifdef __APPLE__
-     ::shutdown(_sock, SHUT_RDWR);
+  if(_sock   != -1) closesocket(_sock);
+  if(_mysock != -1) closesocket(_mysock);
 #else
-#if defined(_MSC_VER) || defined(_WIN32)
-     closesocket(_sock);
-#  else
-     ::close(_sock);
-#  endif
-#endif // __APPLE__
-  }
+  if(_sock   != -1) ::close(_sock);
+  if(_mysock != -1) ::close(_mysock);
+#endif
 
   _sock   = -1;
   _mysock = -1;
