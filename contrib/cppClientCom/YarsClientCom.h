@@ -98,6 +98,12 @@ class YarsClientCom
     void sendReset() noexcept(false);
     void sendQuit() noexcept(false);
 
+    // How often the solver goes over all joints and contacts within one physics
+    // step, from the next physics step on. YARS ends with a message if the
+    // number is not from 1 to 10000.
+    void setSolverIterations(int iterations) noexcept(false);
+    int  getSolverIterations() noexcept(false);
+
     void name(string *name);
     void configuration(string *configurationString);
     void data(string *dataString);

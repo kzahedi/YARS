@@ -155,6 +155,20 @@ void YarsClientCom::sendQuit() noexcept(false)
   pclose(_yarsFD);
 }
 
+void YarsClientCom::setSolverIterations(int iterations) noexcept(false)
+{
+  _socket << "SET SOLVER ITERATIONS";
+  _socket << iterations;
+}
+
+int YarsClientCom::getSolverIterations() noexcept(false)
+{
+  int iterations = 0;
+  _socket << "GET SOLVER ITERATIONS";
+  _socket >> iterations;
+  return iterations;
+}
+
 void YarsClientCom::name(string *name)
 {
   *name = _name;

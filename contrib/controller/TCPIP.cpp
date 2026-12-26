@@ -11,6 +11,8 @@
 #define __RESET_STRING "RESET"
 #define __MESSAGE_STRING "MESSAGE"
 #define __SEED_STRING "RANDOM SEED"
+#define __SET_SOLVER_ITERATIONS_STRING "SET SOLVER ITERATIONS"
+#define __GET_SOLVER_ITERATIONS_STRING "GET SOLVER ITERATIONS"
 
 #define __ACTUATORS 1000
 #define __SENSORS 1001
@@ -19,6 +21,8 @@
 #define __RESET 1004
 #define __MESSAGE 1005
 #define __RANDOM_SEED 1006
+#define __SET_SOLVER_ITERATIONS 1007
+#define __GET_SOLVER_ITERATIONS 1008
 
 using namespace std;
 
@@ -30,6 +34,7 @@ void TCPIP::update()
   stringstream oss;
   string s;
   string message;
+  int iterations = 0;
 
   unsetStatus();
 
@@ -94,6 +99,20 @@ void TCPIP::update()
         cout << "with content: \"" << message << "\"" << endl;
       clearOsd();
       addLine(message);
+      break;
+    case __SET_SOLVER_ITERATIONS:
+      socket >> iterations;
+      if (debug)
+        cout << "received solver iterations " << iterations << endl;
+      if (!isValidSolverIterations(iterations))
+        YarsErrorHandler::push("TCPIP controller::update: \"%s\" takes a whole number from %d to %d, but received %d",
+                               s.c_str(), MIN_SOLVER_ITERATIONS, MAX_SOLVER_ITERATIONS, iterations);
+      setSolverIterations(iterations);
+      break;
+    case __GET_SOLVER_ITERATIONS:
+      if (debug)
+        cout << "sending solver iterations " << getSolverIterations() << endl;
+      socket << getSolverIterations();
       break;
     case __QUIT:
       if (debug)
@@ -174,6 +193,8 @@ void TCPIP::init()
   commands[__CONFIGURATION_STRING] = __CONFIGURATION;
   commands[__RESET_STRING] = __RESET;
   commands[__MESSAGE_STRING] = __MESSAGE;
+  commands[__SET_SOLVER_ITERATIONS_STRING] = __SET_SOLVER_ITERATIONS;
+  commands[__GET_SOLVER_ITERATIONS_STRING] = __GET_SOLVER_ITERATIONS;
 
   if (debug)
     printSensorMotorConfiguration();

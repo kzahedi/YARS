@@ -52,6 +52,20 @@ void YarsNamedPipeCom::sendQuit()
   _namedPipe << "QUIT";
 }
 
+void YarsNamedPipeCom::setSolverIterations(int iterations)
+{
+  _namedPipe << "SET SOLVER ITERATIONS";
+  _namedPipe << iterations;
+}
+
+int YarsNamedPipeCom::getSolverIterations()
+{
+  int iterations = 0;
+  _namedPipe << "GET SOLVER ITERATIONS";
+  _namedPipe >> iterations;
+  return iterations;
+}
+
 void YarsNamedPipeCom::name(string *name)
 {
   *name = _name;
