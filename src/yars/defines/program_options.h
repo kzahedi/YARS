@@ -80,7 +80,7 @@
 
 #define __PO_OPTION_CAPTURE_FRAME_RATE                "captureFrameRate"
 #define __PO_OPTION_CAPTURE_FRAME_RATE_DESCRIPTION \
-  "Set the capturing frame rate. The default is to capture every frame, hence, the frame rate is then equivalent to the simulations frequency."
+  "Set the frame rate of the video. The default is 50, the maximum is the frequency of the simulation."
 
 #define __PO_OPTION_CAPTURE_DIRECTORY                 "captureDirectory"
 #define __PO_OPTION_CAPTURE_DIRECTORY_DESCRIPTION \
