@@ -13,6 +13,15 @@ static const float GROUND_TILE  = 12.5f;
 // Even, so that the origin is always at the corner of a tile.
 static const int   GROUND_TILES = 320;
 
+// The ground has to move by whole pictures of its texture as they are drawn, or
+// what is painted on it jumps. A material with "scale 1.6 1.6" draws them 1.6
+// times as long as a tile. Many small ones make one step, so that it moves rarely.
+static float groundStep(float scale)
+{
+  const float drawn = GROUND_TILE * std::fabs(scale);
+  return drawn > 0.0f ? drawn * std::ceil(GROUND_TILE / drawn) : GROUND_TILE;
+}
+
 SceneGraphEnvironmentNode::SceneGraphEnvironmentNode(
     DataEnvironment *data, Ogre::SceneNode *root, Ogre::SceneManager *sm)
     : SceneGraphObjectNode(root, sm)
@@ -25,7 +34,7 @@ SceneGraphEnvironmentNode::SceneGraphEnvironmentNode(
   if (_data->groundGiven())
   {
     Ogre::Plane plane(Ogre::Vector3::UNIT_Z, 0);
-    // Reaches to the horizon and follows the camera in steps of whole tiles (see
+    // Reaches to the horizon and follows the camera in steps of whole pictures (see
     // update), so the ground never ends and its texture seems to stand still.
     // The size does not matter for the speed, only the few segments do.
     Ogre::MeshManager::getSingleton().createPlane("ground",
@@ -121,8 +130,11 @@ void SceneGraphEnvironmentNode::update()
   P3D p;
   __YARS_GET_CAMERA_POSITION(&p);
   if (_groundNode != nullptr)
-    _groundNode->setPosition(Ogre::Vector3(std::round(p.x / GROUND_TILE) * GROUND_TILE,
-                                           std::round(p.y / GROUND_TILE) * GROUND_TILE, 0.0));
+  {
+    const float x = groundStep(_groundTextureUnitState != nullptr ? _groundTextureUnitState->getTextureUScale() : 1.0f);
+    const float y = groundStep(_groundTextureUnitState != nullptr ? _groundTextureUnitState->getTextureVScale() : 1.0f);
+    _groundNode->setPosition(Ogre::Vector3(std::round(p.x / x) * x, std::round(p.y / y) * y, 0.0));
+  }
   // cout << p << endl;
   _dx = p.x - _x;
   _dy = p.y - _y;

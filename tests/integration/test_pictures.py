@@ -280,6 +280,34 @@ class RecordingsOfAVehicle(Visible):
                 self.assertSamePictures(files, self.recordings[0], but_for=50)
 
 
+class RecordingsOfTheGround(Visible):
+    """The ground goes along with the camera, but what is painted on it has to stay where it is."""
+
+    def ground(self, x, y):
+        """Seen by the camera that goes round an object, here a ball that hangs at this place."""
+        scene = json.loads(json.dumps(BALL))
+        scene["yars"]["environment"] = {"gravitation": {"x": 0, "y": 0, "z": 0},
+                                        "ground": {"visualisation": {"texture_name": "YARS/PlateFloor"}}}
+        scene["yars"]["robots"][0]["body"]["sphere"][0]["pose"] = {"x": x, "y": y, "z": 2}
+        still = {f"{which}{axis}": {"p": 1.0, "i": 0.0, "d": 0.0} for which in ("from", "lookAt") for axis in "XYZ"}
+        scene["yars"]["screens"].update(cameras={"orbit": {"speed": 0.0, **still}}, followables={"followable_name": "ball"})
+        scene["yars"]["screens"]["screen"].update(follow=True, camera={
+            "position": {"x": x - 5, "y": y - 1, "z": 6}, "lookAt": {"x": x, "y": y, "z": 2}})
+        # not the first picture: there the ground has not gone along yet
+        return Picture(record(self.folder / f"ground {x} {y}", scene, 5)[-1])
+
+    def test_it_repeats_after_the_length_of_its_picture(self):
+        # The picture of these plates is 20 m long, more than one step of the ground without the scale of the material.
+        here = self.ground(3, 2)
+        for x, y in ((23, 2), (3, 22), (-17, 42)):
+            with self.subTest(x=x, y=y):
+                there = self.ground(x, y)
+                other = sum(difference(here.colour(i, j), there.colour(i, j)) > 30 for j in range(HEIGHT) for i in range(WIDTH))
+                self.assertLess(other, 0.005 * WIDTH * HEIGHT)
+        moved = self.ground(8, 2)
+        self.assertGreater(sum(difference(here.colour(i, j), moved.colour(i, j)) > 30 for j in range(HEIGHT) for i in range(WIDTH)), 0.02 * WIDTH * HEIGHT, "nothing is painted on it")
+
+
 @unittest.skipUnless(PROBE.is_file(), "no probe")
 class Viewing(Visible):
 

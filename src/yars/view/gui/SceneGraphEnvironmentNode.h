@@ -29,7 +29,7 @@ private:
   std::vector<std::unique_ptr<SceneGraphObjectNode>> _meshes;
   std::vector<Ogre::SceneNode *> _meshNodes;
   vector<Ogre::Entity *> _entities;
-  Ogre::TextureUnitState *_groundTextureUnitState;
+  Ogre::TextureUnitState *_groundTextureUnitState = nullptr;
   double _x;
   double _y;
   double _dx;
