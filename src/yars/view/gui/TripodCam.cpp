@@ -10,7 +10,7 @@ void TripodCam::init(DataObject *f, DataCamera *cam)
   _camera = cam;
 }
 
-void TripodCam::update(P3D vel)
+void TripodCam::update(P3D way, double steps)
 {
   if(followable == NULL) return;
   updateFollowablePosition();

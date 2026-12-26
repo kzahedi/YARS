@@ -16,6 +16,7 @@
 #include <yars/view/gui/VideoCapture.h>
 #endif // USE_CAPTURE_VIDEO
 
+#include <chrono>
 #include <pthread.h>
 
 namespace yars {
@@ -29,7 +30,8 @@ public:
     void reset();
     void quit();
     void step();
-    /** Moves the camera to the followed object. False if that has jumped since the last call, as at a reset. */
+    /** Moves the camera, to be called before a picture is drawn. False if the followed object has jumped since the last
+     * call, as at a reset. */
     bool follow();
     void handleEvent(SDL_Event &event);
     bool visible();
@@ -54,6 +56,10 @@ private:
     void __processKeyEvent(char, int);
     void __toggleWriteFrames();
     // void __openNewWindow();
+    // The time that the camera may move now, in steps of the simulation.
+    double __stepsSinceLastMove();
+    // Moves the camera freely, way in its own directions.
+    void __fly(const Ogre::Vector3 &way, const P3D &turn);
     void __toggleFollowing();
     void __nextFollowMode();
     void __previousFollowMode();
@@ -134,7 +140,6 @@ private:
     Ogre::Vector3 _cameraVelocity;
     P3D _ypos;
     P3D _ylookAt;
-    P3D _camVelocity;
     P3D _camAngularVelocity;
     // FPS-style camera state: yaw (around world up), pitch (around camera-local
     // right after yaw). Rebuilding orientation from these every frame avoids
@@ -150,6 +155,9 @@ private:
     Ogre::Vector3 _initialCameraLookAt;
     Uint32 _windowID;
     SDL_Window *_sdlWindow;
+    bool _moved; // the camera, at least once
+    std::chrono::steady_clock::time_point _movedAtTime;
+    unsigned long _movedAtStep;
     bool _visible;
     bool _added;
     bool _closed;

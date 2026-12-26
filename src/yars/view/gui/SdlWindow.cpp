@@ -1,5 +1,6 @@
 #include "SdlWindow.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <unistd.h>
 
@@ -86,6 +87,8 @@ SdlWindow::SdlWindow(int index)
   _ctrlPressed = false;
   _altPressed = false;
   _metaPressed = false;
+  _moved = false;
+  _movedAtStep = 0;
   // Auto-enable image capture if frames directory is specified
   string framesDir = __YARS_GET_FRAMES_DIRECTORY;
   _imgCaptureRunning = (framesDir.length() > 0);
@@ -132,10 +135,54 @@ void SdlWindow::wait()
   }
 }
 
+double SdlWindow::__stepsSinceLastMove()
+{
+  const auto now = std::chrono::steady_clock::now();
+  const unsigned long step = __YARS_GET_CONTINUOUS_STEP;
+  const double seconds = std::chrono::duration<double>(now - _movedAtTime).count();
+#ifdef USE_CAPTURE_VIDEO
+  const bool filming = _captureRunning || _imgCaptureRunning;
+#else  // USE_CAPTURE_VIDEO
+  const bool filming = _imgCaptureRunning;
+#endif // USE_CAPTURE_VIDEO
+
+  double steps = 1.0;
+  // A film shows the time of the simulation, however long a picture takes.
+  if (_moved && filming && !__YARS_GET_USE_PAUSE)
+    steps = (double)(step - _movedAtStep);
+  // The window shows the time of the one who looks at it. After a break the
+  // camera does not jump.
+  else if (_moved)
+    steps = std::min(seconds, 0.25) * (double)__YARS_GET_SIMULATOR_FREQUENCY;
+
+  _moved = true;
+  _movedAtTime = now;
+  _movedAtStep = step;
+  return steps;
+}
+
 bool SdlWindow::follow()
 {
-  if (_closed || !_windowConfiguration->useFollow || _followableObject == NULL)
+  if (_closed)
     return true;
+
+  // The camera glides on after the mouse, and loses a tenth of its speed in a
+  // sixtieth of a second. _cameraVelocity is its way in such a time.
+  const double steps = __stepsSinceLastMove();
+  const double left = pow(0.9, steps * 60.0 / (double)__YARS_GET_SIMULATOR_FREQUENCY);
+  const double times = (1.0 - left) / (1.0 - 0.9);
+  const Ogre::Vector3 glide = (_cameraVelocity.length() > 0.01) ? _cameraVelocity * times : Ogre::Vector3::ZERO;
+  const P3D turn = _camAngularVelocity * times;
+  const bool moves = glide != Ogre::Vector3::ZERO || _camAngularVelocity.length() > 0.0001;
+  _cameraVelocity *= left;
+  _camAngularVelocity *= left;
+
+  if (!_windowConfiguration->useFollow || _followableObject == NULL)
+  {
+    if (moves)
+      __fly(glide, turn);
+    return true;
+  }
 
   _cpos = _cameraNode->getPosition();
   _cdir = _camera->getRealDirection();
@@ -146,9 +193,10 @@ bool SdlWindow::follow()
   OGRE_TO_YARS(_clookAt, _ylookAt);
   _camData->setPosition(_ypos);
   _camData->setLookAt(_ylookAt);
-  OGRE_TO_YARS(_cameraVelocity, _camVelocity);
+  P3D yarsGlide;
+  OGRE_TO_YARS(glide, yarsGlide);
 
-  _cameraMan->update(_camVelocity);
+  _cameraMan->update(yarsGlide, steps);
 
   YARS_TO_OGRE(_camData->position(), _cpos);
   YARS_TO_OGRE(_camData->lookAt(), _clookAt);
@@ -169,6 +217,29 @@ bool SdlWindow::follow()
   P3D way = now - _followed;
   _followed = now;
   return !(way.length() > 0.5);
+}
+
+void SdlWindow::__fly(const Ogre::Vector3 &way, const P3D &turn)
+{
+  // FPS-style camera: track yaw and pitch as scalars and rebuild the
+  // orientation each frame. This guarantees the horizon stays horizontal
+  // (no roll accumulation) and handles the top-down singularity cleanly
+  // by clamping pitch. See __applyCameraOrientation() for the build.
+  _camYaw  -= Ogre::Radian(turn.x * FACTOR);
+  _camPitch -= Ogre::Radian(turn.y * FACTOR);
+  __applyCameraOrientation();
+
+  _cameraNode->translate(way, Ogre::Node::TS_LOCAL);
+
+  _cpos = _cameraNode->getPosition();
+  _cdir = _camera->getRealDirection();
+  _clookAt = _cpos;
+  for (int i = 0; i < 3; i++)
+    _clookAt[i] += _cdir[i];
+  OGRE_TO_YARS(_cpos, _ypos);
+  OGRE_TO_YARS(_clookAt, _ylookAt);
+  _camData->setPosition(_ypos);
+  _camData->setLookAt(_ylookAt);
 }
 
 void SdlWindow::step()
@@ -212,39 +283,7 @@ void SdlWindow::step()
     }
   }
 
-  // With a followed object, the camera was moved by follow() before the picture was drawn.
-  if (!_windowConfiguration->useFollow &&
-      (_cameraVelocity.length() > 0.01 || _camAngularVelocity.length() > 0.0001))
-  {
-    // cout << _cameraVelocity[0] << " "
-    // << _cameraVelocity[1] << " "
-    // << _cameraVelocity[2] << endl;
-
-    // FPS-style camera: track yaw and pitch as scalars and rebuild the
-    // orientation each frame. This guarantees the horizon stays horizontal
-    // (no roll accumulation) and handles the top-down singularity cleanly
-    // by clamping pitch. See __applyCameraOrientation() for the build.
-    _camYaw  -= Ogre::Radian(_camAngularVelocity.x * FACTOR);
-    _camPitch -= Ogre::Radian(_camAngularVelocity.y * FACTOR);
-    __applyCameraOrientation();
-
-    _cameraNode->translate(_cameraVelocity, Ogre::Node::TS_LOCAL);
-
-    _cpos = _cameraNode->getPosition();
-    _cdir = _camera->getRealDirection();
-    _clookAt = _cpos;
-    for (int i = 0; i < 3; i++)
-      _clookAt[i] += _cdir[i];
-    OGRE_TO_YARS(_cpos, _ypos);
-    OGRE_TO_YARS(_clookAt, _ylookAt);
-    _camData->setPosition(_ypos);
-    _camData->setLookAt(_ylookAt);
-  }
-
   __osd();
-
-  _cameraVelocity *= 0.9;
-  _camAngularVelocity *= 0.9;
 
   // Capture BEFORE swap so writeContentsToFile reads the rendered backbuffer
   if (_imgCaptureRunning && _visible)

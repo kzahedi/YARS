@@ -35,18 +35,20 @@ void OffsetCam::init(DataObject *f, DataCamera *cam)
 
 }
 
-void OffsetCam::update(P3D vel)
+void OffsetCam::update(P3D way, double steps)
 {
   if(followable == NULL) return;
   updateFollowablePosition();
 
-  lookAtPosition.x = _lookAtX.update(followablePosition.x);
-  lookAtPosition.y = _lookAtY.update(followablePosition.y);
-  lookAtPosition.z = _lookAtZ.update(followablePosition.z);
+  distance += way;
 
-  newCameraPosition.x = _fromX.update(followablePosition.x + distance.x + vel.x);
-  newCameraPosition.y = _fromY.update(followablePosition.y + distance.y + vel.y);
-  newCameraPosition.z = _fromZ.update(followablePosition.z + distance.z + vel.z);
+  lookAtPosition.x = _lookAtX.advance(followablePosition.x, steps);
+  lookAtPosition.y = _lookAtY.advance(followablePosition.y, steps);
+  lookAtPosition.z = _lookAtZ.advance(followablePosition.z, steps);
+
+  newCameraPosition.x = _fromX.advance(followablePosition.x + distance.x, steps);
+  newCameraPosition.y = _fromY.advance(followablePosition.y + distance.y, steps);
+  newCameraPosition.z = _fromZ.advance(followablePosition.z + distance.z, steps);
 
   _camera->setPosition(newCameraPosition);
   _camera->setLookAt(lookAtPosition);

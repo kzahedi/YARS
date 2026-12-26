@@ -21,7 +21,7 @@ CameraMan::CameraMan(WindowConfiguration *windowConfiguration)
   }
 }
 
-void CameraMan::update(P3D vel)
+void CameraMan::update(P3D way, double steps)
 {
   if(_followable == NULL) return;
   if(_windowConfiguration->followModeChanged)
@@ -31,7 +31,7 @@ void CameraMan::update(P3D vel)
   }
   if(isnan(_followable->pose().position.x) == true) return;
 
-  __CURRENT_CAM->update(vel);
+  __CURRENT_CAM->update(way, steps);
 
 }
 
@@ -49,6 +49,7 @@ void CameraMan::nextFollowMode()
   {
     _windowConfiguration->followMode = 0;
   }
+  if(_followable == NULL) return;
   __CURRENT_CAM->init(_followable, __CURRENT_DATA);
 }
 
@@ -59,6 +60,7 @@ void CameraMan::previousFollowMode()
   {
     _windowConfiguration->followMode = _followCameras.size() - 1;
   }
+  if(_followable == NULL) return;
   __CURRENT_CAM->init(_followable, __CURRENT_DATA);
 }
 

@@ -13,7 +13,7 @@ class CameraMan
     void nextFollowMode();
     void previousFollowMode();
     void follow(DataObject *followable);
-    void update(P3D velo);
+    void update(P3D way, double steps); // see FollowCamera
     void reset();
 
   private:
