@@ -33,10 +33,8 @@ double GaussianNoise::calculate(double in)
   radius = 1.0;
   do
   {
-    rnd1 = Random::unit();
-    rnd1 = rnd1/(double)RAND_MAX;
+    rnd1 = Random::unit(); // from 0 to 1
     rnd2 = Random::unit();
-    rnd2 = rnd2/(double)RAND_MAX;
 
     x = 2.0 * rnd1 - 1.0;
     y = 2.0 * rnd2 - 1.0;

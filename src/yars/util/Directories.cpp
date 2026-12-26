@@ -34,6 +34,14 @@
 using namespace std;
 
 #include <iostream>
+#include <stdlib.h>
+
+// getenv returns NULL for a variable that is not set
+static string __environment(const char *name)
+{
+  const char *value = getenv(name);
+  return value == NULL ? "" : value;
+}
 
 /** \brief Private constructor.
  *
@@ -280,7 +288,7 @@ bool Directories::__getFirstExistingDirContainingFile(std::vector<string>
 void Directories::__setupConfigDirectories()
 {
   stringstream oss;
-  string home(getenv("HOME"));
+  string home = __environment("HOME");
   oss << home << YARS_DIR_DELIMITER << YARS_CONFIG_FILE_NAME;
   _configFilePathCandidate.push_back(oss.str());
 #ifndef _MSC_VER
@@ -413,7 +421,7 @@ void Directories::setUserLibraryPath(const string &path)
 
 void Directories::__setupLibsDirectories()
 {
-  string home(getenv("HOME"));
+  string home = __environment("HOME");
 
   // Highest priority: user-specified --lib <path>. Accept both `<path>`
   // (a lib dir itself) and `<path>/lib` (parent dir with a lib subdir,
@@ -432,10 +440,10 @@ void Directories::__setupLibsDirectories()
 
 void Directories::__setupPlyDirectories()
 {
-  string home(getenv("HOME"));
-  _libPathCandidates.push_back(YARS_DIR_CURRENT_DIR);
-  _libPathCandidates.push_back(YARS_DIR_CURRENT_DIR + YARS_DIR_DELIMITER + YARS_DIR_PLY_DIR);
-  _libPathCandidates.push_back(home + YARS_DIR_DELIMITER + YARS_DIR_LOCAL_YARS_DIR + YARS_DIR_DELIMITER + YARS_DIR_PLY_DIR);
+  string home = __environment("HOME");
+  _plyPathCandidates.push_back(YARS_DIR_CURRENT_DIR);
+  _plyPathCandidates.push_back(YARS_DIR_CURRENT_DIR + YARS_DIR_DELIMITER + YARS_DIR_PLY_DIR);
+  _plyPathCandidates.push_back(home + YARS_DIR_DELIMITER + YARS_DIR_LOCAL_YARS_DIR + YARS_DIR_DELIMITER + YARS_DIR_PLY_DIR);
 }
 
 /** \brief Returns the directory from which yars was started. Currently only
@@ -446,7 +454,7 @@ void Directories::__setupPlyDirectories()
  */
 void Directories::getApplicationDirectory(string *s, char *argv)
 {
-  string pathString = getenv("PATH");
+  string pathString = __environment("PATH");
   std::vector<string> path = StringTokeniser::tokenise(pathString, ":");
   for (std::vector<string>::iterator i = path.begin(); i != path.end(); i++)
   {
