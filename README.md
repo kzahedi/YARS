@@ -1,7 +1,7 @@
 # YARS
 YARS - Yet Another Robot Simulator
 
-A simulated ant that learns to walk in YARS, from a neural network of random numbers: [video](https://www.youtube.com/watch?v=1NK4QrECPfg). She learns with [POLAR](https://github.com/kzahedi/POLAR), a tool for reinforcement learning on complex robots.
+A simulated ant that learns to walk in YARS, from a neural network of random numbers: [video](https://www.youtube.com/watch?v=1z0EowgQ8gU). She learns with [POLAR](https://github.com/kzahedi/POLAR), a tool for reinforcement learning on complex robots.
 
 A selection of older creatures in action can be found [here](https://www.youtube.com/watch?v=T3gDxaLcmUw).
 
