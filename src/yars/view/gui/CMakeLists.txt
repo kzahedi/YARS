@@ -39,7 +39,7 @@ set(GUI_SOURCES SdlWindow.cpp
 if(YARS_USE_CAPTURE_VIDEO)
   set(GUI_SOURCES ${GUI_SOURCES} VideoCapture.cpp)
   find_package(PkgConfig REQUIRED)
-  pkg_check_modules(FFMPEG REQUIRED libavformat libavcodec libavutil libavfilter libswscale libavdevice libswresample)
+  pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET GLOBAL libavformat libavcodec libswscale libavutil)
 endif(YARS_USE_CAPTURE_VIDEO)
 
 set(GUI_SOURCES ${GUI_SOURCES} SceneGraphMeshNode.cpp SceneGraphPlyNode.cpp)
@@ -51,7 +51,8 @@ else(APPLE)
 endif(APPLE)
 
 if(YARS_USE_CAPTURE_VIDEO)
-  target_include_directories(YarsGUI PRIVATE ${FFMPEG_INCLUDE_DIRS})
+  # Whoever links YarsGUI gets the libraries of FFmpeg after it, as GNU ld needs it.
+  target_link_libraries(YarsGUI PkgConfig::FFMPEG)
 endif(YARS_USE_CAPTURE_VIDEO)
 
 
