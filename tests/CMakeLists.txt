@@ -23,6 +23,8 @@ add_executable(
   unit/test_data_binding.cpp
   unit/test_solver_iterations.cpp
   unit/test_gaussian_noise.cpp
+  unit/test_constraint_solver.cpp
+  ${CMAKE_SOURCE_DIR}/src/yars/physics/bullet/ConstraintSolver.cpp
   integration/test_simulation.cpp
 )
 
@@ -35,6 +37,7 @@ target_link_libraries(
   YarsConfiguration
   YarsUtil
   YarsDataTypes
+  ${BULLET_LIBRARIES}
 )
 
 # Include YARS headers
@@ -42,6 +45,7 @@ target_include_directories(yars_tests PRIVATE
   ${CMAKE_SOURCE_DIR}/src
   ${CMAKE_SOURCE_DIR}/src/yars
 )
+target_include_directories(yars_tests PRIVATE ${BULLET_INCLUDE_DIRS})
 
 # Bake source root into integration tests so they resolve project paths
 # without walking up from cwd (build/xml is a symlink to xml/, which makes

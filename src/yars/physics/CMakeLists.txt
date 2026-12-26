@@ -3,6 +3,7 @@ set(PHYSICS_SRC YarsPhysicsModel.cpp
 
                 bullet/BulletPhysics.cpp
                 bullet/World.cpp
+                bullet/ConstraintSolver.cpp
                 bullet/Environment.cpp
                 bullet/CollisionCallback.cpp
                 bullet/Object.cpp

@@ -1,4 +1,5 @@
 #include <yars/physics/bullet/World.h>
+#include <yars/physics/bullet/ConstraintSolver.h>
 
 #include <yars/configuration/YarsConfiguration.h>
 #include <yars/configuration/data/Data.h>
@@ -33,7 +34,7 @@ World::World()
 #endif // USE_SOFT_BODIES
   _dispatcher = new btCollisionDispatcher(_collisionConfiguration);
   _broadphase = new btDbvtBroadphase();
-  _solver = new btSequentialImpulseConstraintSolver();
+  _solver = new ConstraintSolver();
 
 #ifdef USE_SOFT_BODIES
   _softBodySolver = new btDefaultSoftBodySolver();
