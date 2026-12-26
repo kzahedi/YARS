@@ -1,4 +1,5 @@
 #include "DataPly.h"
+#include <yars/configuration/data/ViewCopy.h>
 #include "DataBinding.h"
 #include "DataPoseFactory.h"
 #include "DataMeshVisualisation.h"
@@ -220,11 +221,13 @@ vector<int>::const_iterator DataPly::i_end()
 
 P3D DataPly::vertex(int index)
 {
+  if(ViewCopy::inUse()) return _viewVertices[index];
   return _vertices[index];
 }
 
 P3D DataPly::normal(int index)
 {
+  if(ViewCopy::inUse()) return _viewNormals[index];
   return _normals[index];
 }
 
@@ -235,21 +238,35 @@ void DataPly::setIndex(int i, int index)
 
 int DataPly::v_size()
 {
+  if(ViewCopy::inUse()) return _viewVertices.size();
   return _vertices.size();
 }
 
 int DataPly::index(int index)
 {
+  if(ViewCopy::inUse()) return _viewIndices[index];
   return _indices[index];
 }
 
+void DataPly::keepForView()
+{
+  DataObject::keepForView();
+  if(!_isSoft) return; // the others are drawn from their file
+  _viewVertices = _vertices;
+  _viewNormals  = _normals;
+  _viewIndices  = _indices;
+}
+
+// The copy belongs to the window alone. With the lock, the simulation would wait for the drawing.
 void DataPly::lock()
 {
+  if(ViewCopy::inUse()) return;
   pthread_mutex_lock(&_mutex);
 }
 
 void DataPly::unlock()
 {
+  if(ViewCopy::inUse()) return;
   pthread_mutex_unlock(&_mutex);
 }
 

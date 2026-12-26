@@ -1,4 +1,5 @@
 #include <yars/configuration/data/DataTraceLine.h>
+#include <yars/configuration/data/ViewCopy.h>
 #include <yars/configuration/data/DataColourFactory.h>
 #include <yars/configuration/data/DataPositionFactory.h>
 
@@ -39,6 +40,7 @@
 # define YARS_STRING_PLANES_DEFINITION             (char*)"planes_definition"
 
 std::atomic<int> DataTraceLine::resets{0};
+int DataTraceLine::presentResets = 0;
 
 DataTraceLine::DataTraceLine(DataNode *parent)
   : DataNode(parent)
@@ -152,7 +154,20 @@ DataTraceLine* DataTraceLine::copy()
 
 P3D DataTraceLine::position()
 {
+  if(ViewCopy::inUse()) return _viewPosition;
   return back();
+}
+
+DataTraceLine::size_type DataTraceLine::size() const
+{
+  if(ViewCopy::inUse()) return 1;
+  return DataTrace::size();
+}
+
+void DataTraceLine::keepForView()
+{
+  // The last point may still be one from the step before.
+  _viewPosition = __presentPosition();
 }
 
 double DataTraceLine::finalWidth()

@@ -2,6 +2,7 @@
 #include <yars/view/console/ConsoleView.h>
 #include <yars/configuration/YarsConfiguration.h>
 #include <yars/configuration/data/Data.h>
+#include <yars/configuration/data/ViewCopy.h>
 #include <yars/physics/bullet/CollisionCallback.h>
 
 BulletPhysics::BulletPhysics()
@@ -63,11 +64,15 @@ void BulletPhysics::step()
     return;
   Y_DEBUG("BulletPhysics step called.");
   // cout << "BulletPhysics step called." << endl;
-  _environment->prePhysicsUpdate();
-  _robots->prePhysicsUpdate();
-  _world->step(__YARS_GET_STEP_SIZE);
-  _robots->postPhysicsUpdate();
-  _environment->postPhysicsUpdate();
+  {
+    // Without the controllers, because they may wait for a client.
+    ViewCopy::Change change;
+    _environment->prePhysicsUpdate();
+    _robots->prePhysicsUpdate();
+    _world->step(__YARS_GET_STEP_SIZE);
+    _robots->postPhysicsUpdate();
+    _environment->postPhysicsUpdate();
+  }
   if (__YARS_GET_USE_CONTROLLER == true)
   {
     _robots->controllerUpdate();

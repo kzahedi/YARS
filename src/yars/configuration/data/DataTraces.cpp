@@ -85,3 +85,9 @@ void DataTraces::resetTo(DataTraces* other)
   for (auto *l : _lines)  l->clear();
   for (auto *p : _points) p->clear();
 }
+
+void DataTraces::keepForView()
+{
+  for (auto *l : _lines) l->keepForView();
+  DataTraceLine::resets = DataTraceLine::presentResets;
+}

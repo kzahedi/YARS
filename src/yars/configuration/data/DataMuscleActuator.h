@@ -165,6 +165,8 @@ public:
   void setMusclePosition(P3D p);
   void setMuscleQuaternion(::Quaternion q);
 
+  void keepForView();
+
   int dimension() { return 1; }
 
   bool isDeflectionSet();
@@ -250,6 +252,12 @@ private:
 
   P3D _musclePosition;
   ::Quaternion _muscleOrientation;
+
+  double _viewDesiredExValue = 0.0;
+  double _viewMuscleLength = 0.0;
+  P3D _viewMusclePosition;
+  ::Quaternion _viewMuscleOrientation;
+
   bool _srcGlobal;
   bool _dstGlobal;
 };

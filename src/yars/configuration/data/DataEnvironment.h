@@ -166,6 +166,10 @@ class DataEnvironment : public DataNode
 
 
     void resetTo(DataEnvironment *other);
+
+    /** Keeps the present values for the window, see ViewCopy. */
+    void keepForView();
+
     double gravitation(int index);
 
   protected:

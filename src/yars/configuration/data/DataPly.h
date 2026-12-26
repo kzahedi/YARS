@@ -40,6 +40,8 @@ class DataPly : public DataObject
     void   setIndex(int i, int index);
     void   unlock();
 
+    void   keepForView();
+
     void   setNumberOfVertices(int n);
     void   setNumberOfNormals(int n);
     void   setNumberOfIndices(int n);
@@ -74,6 +76,9 @@ class DataPly : public DataObject
     vector<P3D>             _vertices;
     vector<P3D>             _normals;
     vector<int>             _indices;
+    vector<P3D>             _viewVertices;
+    vector<P3D>             _viewNormals;
+    vector<int>             _viewIndices;
     pthread_mutex_t         _mutex;
     DataSoftBodyParameters *_parameters;
 };

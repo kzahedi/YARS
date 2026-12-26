@@ -1,4 +1,5 @@
 #include <yars/configuration/data/DataActuator.h>
+#include <yars/configuration/data/ViewCopy.h>
 #include <yars/defines/mutex.h>
 
 DataActuator::DataActuator(DataNode *parent, int type)
@@ -46,8 +47,17 @@ void DataActuator::setCurrentAxisOrientation(::Quaternion q)
   YM_UNLOCK;
 }
 
+void DataActuator::keepForView()
+{
+  YM_LOCK;
+  _viewAxisPosition    = _axisPosition;
+  _viewAxisOrientation = _axisOrientation;
+  YM_UNLOCK;
+}
+
 P3D DataActuator::getCurrentAxisPosition()
 {
+  if(ViewCopy::inUse()) return _viewAxisPosition;
   YM_LOCK;
   P3D r = _axisPosition;
   YM_UNLOCK;
@@ -56,6 +66,7 @@ P3D DataActuator::getCurrentAxisPosition()
 
 ::Quaternion DataActuator::getCurrentAxisOrientation()
 {
+  if(ViewCopy::inUse()) return _viewAxisOrientation;
   YM_LOCK;
   Quaternion r = _axisOrientation;
   YM_UNLOCK;

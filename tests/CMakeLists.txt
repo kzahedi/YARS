@@ -22,6 +22,7 @@ add_executable(
   unit/test_circular_buffer.cpp
   unit/test_data_binding.cpp
   unit/test_solver_iterations.cpp
+  unit/test_view_copy.cpp
   integration/test_simulation.cpp
 )
 

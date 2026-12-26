@@ -139,6 +139,9 @@ class DataRobotSimulationDescription : public DataNode
 
     void resetTo(const DataRobotSimulationDescription *rsd);
 
+    /** Keeps the present values for the window, see ViewCopy. */
+    void keepForView();
+
   private:
 
     void __getChild(DataParseElement *element);

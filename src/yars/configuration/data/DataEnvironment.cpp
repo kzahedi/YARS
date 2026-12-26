@@ -329,3 +329,8 @@ DataAmbientLight* DataEnvironment::ambientLight()
 {
   return _ambientLight;
 }
+
+void DataEnvironment::keepForView()
+{
+  for (auto *g : _geoms) g->keepForView();
+}

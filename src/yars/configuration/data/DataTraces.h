@@ -51,6 +51,9 @@ class DataTraces : public DataNode
 
     void resetTo(DataTraces* other);
 
+    /** Keeps the present values for the window, see ViewCopy. */
+    void keepForView();
+
   private:
     string                     _name;
     std::vector<DataTraceLine*>     _lines;

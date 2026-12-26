@@ -185,6 +185,9 @@ class DataRobot : public DataNode
 
     void resetTo(const DataRobot *robot);
 
+    /** Keeps the present values for the window, see ViewCopy. */
+    void keepForView();
+
     DataObject* findObject(string name);
 
   protected:
