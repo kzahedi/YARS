@@ -28,6 +28,7 @@ The format supports comments, `$include` composition, native JSON
 types, and ships with a JSON Schema for live validation in VS Code.
 **Full format documentation: [docs/JSON_Format.md](docs/JSON_Format.md).**
 How to talk to a running YARS: [docs/Communication.md](docs/Communication.md).
+A humanoid robot with 31 joints to begin with: [docs/Humanoid.md](docs/Humanoid.md).
 
 ```bash
 ./bin/yars --xml xml/braitenberg.json                 # run a simulation
