@@ -88,6 +88,7 @@ set(CFG_SRC YarsConfiguration.cpp
             data/DataTraceLine.cpp
             data/DataTracePoint.cpp
             data/DataTraces.cpp
+            data/ViewCopy.cpp
             data/XmlChangeLog.cpp
             data/XmlChangeLogEntry.cpp
             data/DataPly.cpp

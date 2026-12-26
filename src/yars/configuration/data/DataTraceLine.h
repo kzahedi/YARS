@@ -43,10 +43,16 @@ class DataTraceLine : public DataTrace, public DataNode
     DataTraceLine* copy();
 
     P3D position();
+    size_type size() const;
 
-    // How often the simulation was reset. The display runs in another thread
-    // and starts its trace again whenever this has changed.
+    /** Keeps the present position for the window, see ViewCopy. */
+    void keepForView();
+
+    // How often the simulation was reset, up to the state that the window
+    // shows. It starts its trace again whenever this has changed.
     static std::atomic<int> resets;
+    // The same up to the present state, only for the simulation.
+    static int presentResets;
 
   private:
     string _target;
@@ -59,6 +65,7 @@ class DataTraceLine : public DataTrace, public DataNode
     string _billboard;
     Colour _finalColour;
     P3D    _position;
+    P3D    _viewPosition;
     int    _nrOfElements;
     bool   _useLine;
     bool   _useParticles;

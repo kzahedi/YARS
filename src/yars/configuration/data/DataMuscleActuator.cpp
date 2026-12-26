@@ -1,4 +1,5 @@
 #include <yars/configuration/data/DataMuscleActuator.h>
+#include <yars/configuration/data/ViewCopy.h>
 #include "DataBinding.h"
 #include <yars/configuration/data/DataDomainFactory.h>
 #include <yars/configuration/data/DataPoseFactory.h>
@@ -555,6 +556,8 @@ void DataMuscleActuator::setForce(double f)
 
 double DataMuscleActuator::getExternalDesiredValue(int index)
 {
+  if (ViewCopy::inUse())
+    return _viewDesiredExValue;
   YM_LOCK;
   double r = _desiredExValue;
   YM_UNLOCK;
@@ -714,6 +717,8 @@ void DataMuscleActuator::setMuscleVelocity(double v)
 
 double DataMuscleActuator::getMuscleLength()
 {
+  if (ViewCopy::inUse())
+    return _viewMuscleLength;
   return _muscleLength;
 }
 
@@ -732,13 +737,28 @@ void DataMuscleActuator::setTexture(int index, string texture)
   _texture[index] = texture;
 }
 
+void DataMuscleActuator::keepForView()
+{
+  DataActuator::keepForView();
+  YM_LOCK;
+  _viewDesiredExValue = _desiredExValue;
+  _viewMuscleLength = _muscleLength;
+  _viewMusclePosition = _musclePosition;
+  _viewMuscleOrientation = _muscleOrientation;
+  YM_UNLOCK;
+}
+
 P3D DataMuscleActuator::getMusclePosition()
 {
+  if (ViewCopy::inUse())
+    return _viewMusclePosition;
   return _musclePosition;
 }
 
 ::Quaternion DataMuscleActuator::getMuscleQuaternion()
 {
+  if (ViewCopy::inUse())
+    return _viewMuscleOrientation;
   return _muscleOrientation;
 }
 

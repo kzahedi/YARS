@@ -506,3 +506,10 @@ void DataRobot::__collectActuatorObjects()
     }
   }
 }
+
+void DataRobot::keepForView()
+{
+  for (auto *g : _geoms)     g->keepForView();
+  for (auto *s : _sensors)   s->keepForView();
+  for (auto *a : _actuators) a->keepForView();
+}

@@ -69,6 +69,7 @@ class DataGenericProximitySensor : public DataSensor
 
     void setMeasuredDistance(double length);
     double getMeasuredDistance();
+    void keepForView();
 
     int dimension() { return 1; }
 
@@ -87,6 +88,7 @@ class DataGenericProximitySensor : public DataSensor
     double    _distance;
     P2D         _openingAngles;
     double    _measuredDistance;
+    double    _viewMeasuredDistance = 0.0;
 
     double _internalValue;
     double _externalValue;

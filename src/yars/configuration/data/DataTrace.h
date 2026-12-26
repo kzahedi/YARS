@@ -31,6 +31,8 @@ class DataTrace : public CircularBuffer<P3D>
 
 
   protected:
+    P3D __presentPosition();
+
     Colour      _color;
     int         _step;
     DataObject* _target;

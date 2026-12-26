@@ -40,7 +40,7 @@ void YarsLoggingControl::reset()
   {
     _model->reset();
     _model->step();
-    DataTraceLine::resets++; // after the first new position is there
+    DataTraceLine::presentResets++;
   }
 }
 

@@ -29,6 +29,7 @@ add_executable(
   ${CMAKE_SOURCE_DIR}/src/yars/physics/bullet/ConstraintSolver.cpp
   unit/test_pid.cpp
   unit/test_keyboard_shortcuts.cpp
+  unit/test_view_copy.cpp
   integration/test_simulation.cpp
 )
 

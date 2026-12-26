@@ -564,3 +564,11 @@ void DataRobotSimulationDescription::__convertForces()
     }
   }
 }
+
+void DataRobotSimulationDescription::keepForView()
+{
+  if(_robots != NULL)
+    for (auto *r : *_robots) r->keepForView();
+  if(_environment != NULL) _environment->keepForView();
+  if(_traces != NULL) _traces->keepForView();
+}

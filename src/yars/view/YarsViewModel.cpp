@@ -1,6 +1,7 @@
 #include "YarsViewModel.h"
 
 #include <yars/configuration/data/Data.h>
+#include <yars/configuration/data/ViewCopy.h>
 #include <yars/configuration/YarsConfiguration.h>
 #include <yars/view/gui/GuiMutex.h>
 #include <yars/util/Timer.h>
@@ -16,6 +17,10 @@ namespace yars {
 // More than a screen can show would only take time from the physics.
 static const int MAX_PICTURES_PER_SECOND = 60;
 
+// A step or a reset can take long, for example if a controller waits for its
+// client. The window still has to follow the mouse, so it shows the last state.
+static const std::chrono::milliseconds LONGEST_WAIT(50);
+
 YarsViewModel::YarsViewModel()
 {
   _drawFequency = 1;
@@ -23,6 +28,7 @@ YarsViewModel::YarsViewModel()
   _run = true;
   _sync = false;
   _syncedStep = false;
+  _toggleAsked = false;
   _toggleVideo = false;
   _timeStamp = 0;
   _first = -1;
@@ -56,6 +62,8 @@ YarsViewModel::YarsViewModel()
       for (auto &i : _windowManager) if (i) i->setupOSD();
       if (__YARS_GET_USE_CAPTURE_CL || __YARS_GET_FRAMES_DIRECTORY.length() > 0)
         toggleCaptureVideo();
+      // The simulation does not run yet, so there is a first copy in any case.
+      ViewCopy::renew(LONGEST_WAIT);
     }
     catch (const Ogre::RenderingAPIException &e)
     {
@@ -105,6 +113,8 @@ void YarsViewModel::visualiseScene()
     return;
   if (_ogreHandler == NULL)
     return; // Skip visualization if GUI failed to initialize
+
+  ViewCopy::renew(LONGEST_WAIT);
 
   _ogreHandler->step([this]() {
     bool same = true;
@@ -177,12 +187,15 @@ void YarsViewModel::run()
   const auto pause = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / MAX_PICTURES_PER_SECOND));
   auto next = Clock::now();
 
+  ViewCopy::use(true);
+
   while (_run)
   {
     if (_sync)
     {
       if (_syncedStep)
       {
+        if (_toggleAsked.exchange(false)) __toggleCaptureVideo();
         visualiseScene();
 #ifdef USE_CAPTURE_VIDEO
         if (_toggleVideo == true)
@@ -199,6 +212,7 @@ void YarsViewModel::run()
     }
     else
     {
+      if (_toggleAsked.exchange(false)) __toggleCaptureVideo();
       visualiseScene();
       // A late picture does not make the next ones hurry.
       next = std::max(next + pause, Clock::now());
@@ -248,9 +262,17 @@ void YarsViewModel::toggleShadows()
   for (auto &i : _windowManager) i->toggleShadows();
 }
 
+// The simulation calls this, but only the thread of the window may read the
+// pictures from the graphics card. So it only asks for it here. From now on the
+// simulation waits for each picture, so none is missing.
 void YarsViewModel::toggleCaptureVideo()
 {
   _sync = !_sync;
+  _toggleAsked = true;
+}
+
+void YarsViewModel::__toggleCaptureVideo()
+{
   _toggleVideo = !_toggleVideo;
 
 #if USE_CAPTURE_VIDEO

@@ -78,6 +78,9 @@ class DataObject : public DataNode
 
     void setPose(Pose pose);
 
+    /** Keeps the present values for the window, see ViewCopy. */
+    virtual void keepForView();
+
 
     void setCurrentForce(double x, double y, double z);
     P3D  getCurrentForce();
@@ -112,6 +115,7 @@ class DataObject : public DataNode
     DataPhysicsParameter               *_physics;
     bool                                _visualise;
     Pose                                _pose;
+    Pose                                _viewPose;
     string                              _name;
     std::vector<DataMeshVisualisation*> _meshes;
     bool                                _isSoft;

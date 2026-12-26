@@ -1,4 +1,5 @@
 #include <yars/configuration/data/DataObject.h>
+#include <yars/configuration/data/ViewCopy.h>
 
 #include <yars/defines/mutex.h>
 
@@ -31,6 +32,7 @@ DataPhysicsParameter* DataObject::physics()
 
 Pose DataObject::pose()
 {
+  if(ViewCopy::inUse()) return _viewPose;
   YM_LOCK;
   Pose p = _pose;
   YM_UNLOCK;
@@ -86,10 +88,18 @@ void DataObject::setName(string name)
 
 Quaternion DataObject::quaternion()
 {
+  if(ViewCopy::inUse()) return _viewPose.q;
   YM_LOCK;
   ::Quaternion q = _pose.q;
   YM_UNLOCK;
   return q;
+}
+
+void DataObject::keepForView()
+{
+  YM_LOCK;
+  _viewPose = _pose;
+  YM_UNLOCK;
 }
 
 void DataObject::addSensor(DataSensor* sensor)

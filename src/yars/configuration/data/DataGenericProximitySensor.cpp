@@ -1,4 +1,5 @@
 #include <yars/configuration/data/DataGenericProximitySensor.h>
+#include <yars/configuration/data/ViewCopy.h>
 #include <yars/configuration/data/DataBinding.h>
 #include <yars/configuration/data/DataPoseFactory.h>
 #include <yars/configuration/data/DataDomainFactory.h>
@@ -162,8 +163,16 @@ void DataGenericProximitySensor::setMeasuredDistance(double dist)
   YM_UNLOCK;
 }
 
+void DataGenericProximitySensor::keepForView()
+{
+  YM_LOCK;
+  _viewMeasuredDistance = _measuredDistance;
+  YM_UNLOCK;
+}
+
 double DataGenericProximitySensor::getMeasuredDistance()
 {
+  if(ViewCopy::inUse()) return _viewMeasuredDistance;
   YM_LOCK;
   double r = _measuredDistance;
   YM_UNLOCK;

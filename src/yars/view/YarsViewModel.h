@@ -6,6 +6,7 @@
 #include <yars/view/gui/SdlWindow.h>
 
 #include <SDL2/SDL.h>
+#include <atomic>
 #include <memory>
 
 namespace yars {
@@ -31,14 +32,17 @@ class YarsViewModel
     void __initialiseFollowable();
     void __newWindow();
     void __createWindow();
+    void __toggleCaptureVideo();
 
     std::vector<std::unique_ptr<SdlWindow>> _windowManager;
     std::vector<std::unique_ptr<SdlWindow>> _newWindows;
     int                     _drawFequency;
     int                     _visualiseCalled;
-    volatile bool           _run;
-    volatile bool           _sync;
-    volatile bool           _syncedStep;
+    // Set by the simulation and read by the window, or the other way round.
+    std::atomic<bool>       _run;
+    std::atomic<bool>       _sync;
+    std::atomic<bool>       _syncedStep;
+    std::atomic<bool>       _toggleAsked;
     bool                    _toggleVideo;
     OgreHandler            *_ogreHandler;
     SDL_Event               _event;

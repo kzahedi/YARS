@@ -16,54 +16,34 @@ DataTrace::DataTrace()
 
 void DataTrace::update()
 {
-  if(_useLocal)
+  push_back(__presentPosition());
+}
+
+P3D DataTrace::__presentPosition()
+{
+  P3D pos = _target->pose().position;
+  P3D o   = _offset;
+  if(_project)
   {
-    P3D pos      = _target->pose().position;
-    Quaternion q = _target->quaternion();
-    P3D o        = _offset;
-    if(_project)
+    switch(_projectionPlane)
     {
-      switch(_projectionPlane)
-      {
-        case DATA_TRACE_PROJECT_XY:
-          pos.z = 0.0;
-          break;
-        case DATA_TRACE_PROJECT_XZ:
-          pos.y = 0.0;
-          break;
-        case DATA_TRACE_PROJECT_YZ:
-          pos.x = 0.0;
-          break;
-      }
+      case DATA_TRACE_PROJECT_XY:
+        pos.z = 0.0;
+        break;
+      case DATA_TRACE_PROJECT_XZ:
+        pos.y = 0.0;
+        break;
+      case DATA_TRACE_PROJECT_YZ:
+        pos.x = 0.0;
+        break;
     }
-    else
-    {
-      o         *= q;
-    }
-    pos         += o;
-    push_back(pos);
   }
-  else
+  else if(_useLocal)
   {
-    P3D pos = _target->pose().position;
-    if(_project)
-    {
-      switch(_projectionPlane)
-      {
-        case DATA_TRACE_PROJECT_XY:
-          pos.z = 0.0;
-          break;
-        case DATA_TRACE_PROJECT_XZ:
-          pos.y = 0.0;
-          break;
-        case DATA_TRACE_PROJECT_YZ:
-          pos.x = 0.0;
-          break;
-      }
-    }
-    pos += _offset;
-    push_back(pos);
+    o *= _target->quaternion();
   }
+  pos += o;
+  return pos;
 }
 
 void DataTrace::setTarget(DataObject *t)

@@ -1,6 +1,7 @@
 #ifndef __YARS_CONFIGURATION_CONTROL_H__
 #define __YARS_CONFIGURATION_CONTROL_H__
 
+#include <atomic>
 #include <yars/configuration/container/ConfigurationContainer.h>
 #include <yars/configuration/container/KeyboardShortcuts.h>
 #include <yars/configuration/container/ProgramOptionsConfiguration.h>
@@ -147,7 +148,7 @@ private:
   KeyboardShortcuts *_keyboardShortcuts;
   ProgramOptionsConfiguration *_programOptions;
   Data *_data;
-  bool _reset;
+  std::atomic<bool> _reset; // set by the window, too
 };
 
 } // namespace yars

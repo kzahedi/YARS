@@ -52,6 +52,9 @@ class DataSensor : public DataNode
     DataSensor* copy();
     void resetTo(const DataSensor* other);
 
+    /** Keeps the present values for the window, see ViewCopy. */
+    virtual void keepForView() { }
+
     /**
      * @brief Returns the given name of the sensor.
      *

@@ -1,6 +1,7 @@
 #include <yars/main/YarsMainControl.h>
 #include <yars/view/gui/KeyHandler.h>
 #include <yars/util/Random.h>
+#include <yars/configuration/data/ViewCopy.h>
 
 #include <unistd.h>
 
@@ -107,6 +108,8 @@ void YarsMainControl::run()
     if (__YARS_IS_RESET_SIMULATION)
     {
       __YARS_UNSET_RESET_SIMULATION;
+      // The window shows the last state until all is at the start again.
+      ViewCopy::Change change;
       // Reset all components directly
       _ypc->reset();
       _ylc->reset();

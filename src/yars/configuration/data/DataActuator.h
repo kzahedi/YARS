@@ -66,6 +66,8 @@ class DataActuator : public DataNode
 
     DataActuator* copy();
 
+    /** Keeps the present values for the window, see ViewCopy. */
+    virtual void keepForView();
 
   protected:
     int        _controlType = 0; // none
@@ -73,7 +75,9 @@ class DataActuator : public DataNode
     Quaternion _axisOrientation;
 
   private:
-    int _type;
+    int        _type;
+    P3D        _viewAxisPosition;
+    Quaternion _viewAxisOrientation;
 
     pthread_mutex_t _mutex = PTHREAD_MUTEX_INITIALIZER;
 };
