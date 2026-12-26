@@ -408,8 +408,11 @@ void OgreHandler::setupSceneManager()
   if (!sky.empty())
   {
     try {
+      // A robot may bring its own sky, which lies beside its shapes.
+      const bool own = Ogre::MaterialManager::getSingleton().resourceExists(sky, "YARS");
       _sceneManager->setSkyDome(true, sky, 20, 10, 4000, true,
-                                Ogre::Quaternion::IDENTITY, 16, 16, -1, "YARS");
+                                Ogre::Quaternion::IDENTITY, 16, 16, -1,
+                                own ? "YARS" : Ogre::ResourceGroupManager::AUTODETECT_RESOURCE_GROUP_NAME);
     } catch (const std::exception& e) {
       std::cerr << "No sky: " << e.what() << std::endl;
     }

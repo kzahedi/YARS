@@ -743,6 +743,8 @@ void SdlWindow::setupOSD()
                              Ogre::ColourValue(osdColour.red(), osdColour.green(), osdColour.blue(), osdColour.alpha()),
                              osdFont, fontsize);
 
+  // Like the time, so that both can be read on the same background
+  osdColour = _data->osdTimeFontColour();
   oss.str("");
   oss << "legend " << _index;
   _legendString = oss.str();
@@ -750,7 +752,7 @@ void SdlWindow::setupOSD()
   {
     _textOverlay->addTextBox(_legendString,
                              "^0YARS, Zahedi", _viewport->getActualWidth() - 10, 10, 15, 10,
-                             Ogre::ColourValue(46.0 / 255.0, 72.0 / 255.0, 92.0 / 255.0, LEGEND_OPACITY),
+                             Ogre::ColourValue(osdColour.red(), osdColour.green(), osdColour.blue(), LEGEND_OPACITY),
                              "Legend", std::to_string(LEGEND_HEIGHT));
     _textOverlay->alignRight(_legendString);
   }
@@ -826,6 +828,10 @@ void SdlWindow::__prepareFont(const std::string &fname)
     pass->setDepthCheckEnabled(false);
     pass->setDepthWriteEnabled(false);
     pass->setLightingEnabled(false);
+    // The picture of the letters only says how much of a pixel they cover. As a
+    // colour too it would make the soft edges of light letters dark.
+    if (pass->getNumTextureUnitStates() > 0)
+      pass->getTextureUnitState(0)->setColourOperationEx(Ogre::LBX_SOURCE2, Ogre::LBS_TEXTURE, Ogre::LBS_CURRENT);
   }
 }
 

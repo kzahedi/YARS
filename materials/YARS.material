@@ -371,6 +371,24 @@ material YARS/DryGround
   }
 }
 
+// Dark plates, as in a hall. For robots that shine.
+material YARS/PlateFloor
+{
+  technique
+  {
+    pass
+    {
+      texture_unit
+      {
+        texture plates.jpg
+        scale 1.6 1.6
+        filtering anisotropic
+        max_anisotropy 8
+      }
+    }
+  }
+}
+
 material YARS/DryGroundSmall
 {
   technique
@@ -408,6 +426,24 @@ material YARS/CloudySky
       {
         texture clouds.jpg
         scroll_anim 0.05 0
+      }
+    }
+  }
+}
+
+material YARS/DuskSky
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      depth_write off
+
+      texture_unit
+      {
+        texture dusk.jpg
+        scroll_anim 0.02 0
       }
     }
   }
