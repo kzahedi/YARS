@@ -13,6 +13,8 @@ import os
 import queue
 import re
 import select
+import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -26,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 YARS = Path(os.environ.get("YARS_BIN", ROOT / "build" / "bin" / "yars")).resolve()
 TCP = ROOT / "xml" / "braitenberg_controller_tcpip.json"
 PIPE = ROOT / "xml" / "braitenberg_controller_named_pipe.json"
+MUSCLE = ROOT / "xml" / "muscle_tcpip.json"
 
 PORT = re.compile(r"--> port (\d+) opened")  # said once for each start of the robots
 TIMEOUT = 10
@@ -132,7 +135,8 @@ class Pipe(Client):
 class Yars:
     """A YARS that works on a copy of a robot file, in a folder of its own."""
 
-    def __init__(self, robot):
+    def __init__(self, robot, files=None):
+        """files: how many files it may have open at the same time."""
         self._folder = tempfile.TemporaryDirectory()
         self.folder = Path(self._folder.name)
         file = self.folder / "robot.json"
@@ -140,8 +144,9 @@ class Yars:
         (self.folder / "lib").symlink_to(YARS.parents[1] / "lib")  # YARS looks for its controllers here
         self.output = []
         self._ports = queue.Queue()
+        limit = ["/bin/sh", "-c", f'ulimit -n {files}; exec "$0" "$@"'] if files else []
         self.process = subprocess.Popen(
-            [str(YARS), "--xml", str(file), "--nogui"],
+            [*limit, str(YARS), "--xml", str(file), "--nogui"],
             cwd=self.folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
@@ -207,6 +212,21 @@ def robot(file, iterations):
     simulator.pop("solver_iterations", None)
     if iterations is not None:
         simulator["solver_iterations"] = iterations
+    return data
+
+
+def as_fast_as_the_physics(data):
+    for r in data["yars"]["robots"]:
+        r = r.get("robot", r)
+        r["controller"]["frequency"] = data["yars"]["simulator"]["frequency"]
+    return data
+
+
+def with_noise(data):
+    """White noise on the first sensor."""
+    r = data["yars"]["robots"][0]
+    r.get("robot", r)["sensors"][0]["noise"] = {
+        "module": "white", "parameter": [{"name": "sigma", "value": 0.1}, {"name": "mean", "value": 0}]}
     return data
 
 
@@ -383,6 +403,309 @@ class SolverIterationsOverThePipe(unittest.TestCase):
                 code, said = yars.end()
                 self.assertNotEqual(code, 0)
                 self.assertRegex(said, rf"SET SOLVER ITERATIONS.*from 1 to 10000.*received {iterations}\b")
+
+
+def processor_seconds(process):
+    time_used = subprocess.run(["ps", "-o", "time=", "-p", str(process.pid)], capture_output=True, text=True).stdout
+    seconds = 0
+    for part in time_used.strip().replace("-", ":").split(":"):
+        seconds = 60 * seconds + float(part)
+    return seconds
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class Mistakes(unittest.TestCase):
+    """Whatever a client does wrong, YARS ends with a message or waits without work."""
+
+    def ends(self, yars, words):
+        code, said = yars.end()
+        self.assertEqual(code, 255)
+        self.assertRegex(said, "(?i)" + words)
+
+    def test_a_wrong_type(self):
+        cases = {
+            "a number, no command": (integer(5), "awaited <string value> 's' but received <integer value> 'i'"),
+            "a text, no motors": (text("ACTUATORS") + text("SENSORS"), "awaited <double vector> 'D' but received <string"),
+            "one double, no motors": (text("ACTUATORS") + b"d" + bytes(8), "awaited <double vector> 'D' but received <double value>"),
+            "a double, no integer": (text("SET SOLVER ITERATIONS") + b"d" + bytes(8), "awaited <integer value> 'i' but received <double"),
+            "not a type": (b"\x07", "awaited <string value> 's' but received <unknown \"7\">"),
+        }
+        for name, (data, words) in cases.items():
+            for robot_file in (TCP, PIPE):
+                with self.subTest(name, over=robot_file.stem), Yars(robot(robot_file, 10)) as yars:
+                    client = yars.connect() if robot_file is TCP else yars.connect_pipe()
+                    client.send(data)
+                    self.ends(yars, words)
+
+    def test_an_impossible_length(self):
+        for robot_file in (TCP, PIPE):
+            with self.subTest(over=robot_file.stem), Yars(robot(robot_file, 10)) as yars:
+                client = yars.connect() if robot_file is TCP else yars.connect_pipe()
+                client.send(b"s" + struct.pack("<i", -1))
+                self.ends(yars, "impossible length -1")
+
+    def test_a_client_that_goes_away(self):
+        motors = text("ACTUATORS") + doubles([0, 0])
+        for name, data in {"without a word": b"", "after a step": motors, "within the length": text("SENSORS")[:3],
+                           "within a text": text("SENSORS")[:-1], "within the motors": motors[:-1]}.items():
+            with self.subTest(name), Yars(robot(TCP, 10)) as yars:
+                client = yars.connect()
+                client.send(data)
+                client.close()
+                self.ends(yars, "the client is gone without RESET or QUIT")
+
+    def test_a_client_that_goes_away_in_the_middle_of_an_answer(self):
+        with Yars(robot(TCP, 10)) as yars:
+            client = yars.connect()
+            client.send(1000 * text("CONFIGURATION"))
+            client.receive(1000)
+            client.socket.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # at once
+            client.close()
+            self.ends(yars, "the client is gone without RESET or QUIT")
+
+    def test_half_a_message_costs_no_work(self):
+        for robot_file in (TCP, PIPE):
+            with self.subTest(over=robot_file.stem), Yars(robot(robot_file, 10)) as yars:
+                client = yars.connect() if robot_file is TCP else yars.connect_pipe()
+                before = client.sensors()
+                message = text("ACTUATORS") + doubles([0.6, 0.2])
+                client.send(message[:-3])
+                time.sleep(0.2)
+                start = processor_seconds(yars.process)
+                time.sleep(1)
+                self.assertLess(processor_seconds(yars.process) - start, 0.2)
+                client.send(message[-3:])
+                self.assertNotEqual(client.sensors(), before)
+
+    def test_a_message_byte_by_byte(self):
+        with Yars(robot(TCP, 10)) as yars:
+            client = yars.connect()
+            for byte in text("ACTUATORS") + doubles([0.6, 0.2]) + text("SENSORS"):
+                client.send(bytes([byte]))
+            client.label(b"D")
+
+    def test_missing_motors_stay_as_they_were(self):
+        def run(*second):
+            with Yars(robot(TCP, 10)) as yars:
+                client = yars.connect()
+                client.move(0.6, 0.2)
+                client.move(*second)
+                return client.sensors()
+
+        self.assertEqual(run(), run(0.6, 0.2))
+        self.assertEqual(run(0.1), run(0.1, 0.2))
+        self.assertEqual(run(0.1, 0.3, 5), run(0.1, 0.3))
+
+
+def as_it_is(data):
+    return data
+
+
+SPEEDS = (as_it_is, as_fast_as_the_physics)  # a controller that is slower than the physics, and one that is as fast
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class ResetAndQuit(unittest.TestCase):
+
+    def test_reset(self):
+        """All ways of older and newer clients give the same."""
+        reset = text("RESET") + text("ACTUATORS") + doubles([0, 0])
+        for change in SPEEDS:
+            ways = {}
+            for name, more in {"close": b"", "motors twice": text("ACTUATORS") + doubles([0, 0])}.items():
+                with self.subTest(change.__name__, way=name), Yars(change(robot(TCP, 10))) as yars:
+                    client = yars.connect()
+                    drive(client, 10)
+                    client.send(reset + more)
+                    client.close()
+                    ways[name] = drive(yars.connect())
+            self.assertEqual(ways["close"], ways["motors twice"])
+
+    def test_a_client_that_talks_on_after_reset(self):
+        with Yars(as_fast_as_the_physics(robot(TCP, 10))) as yars:
+            client = yars.connect()
+            client.send(text("RESET"))
+            client.move(0, 0)
+            client.sensors()
+            time.sleep(1.5)  # it may take its time
+            client.sensors()
+            client.move(0, 0)
+            client.close()
+            yars.connect().sensors()
+
+    def test_quit(self):
+        """The first way is that of a client that waits for the end without closing its connection."""
+        for change in SPEEDS:
+            for more in (b"", text("ACTUATORS") + doubles([0, 0]), text("QUIT")):
+                with self.subTest(change.__name__, more=more), Yars(change(robot(TCP, 10))) as yars:
+                    client = yars.connect()
+                    client.move(0, 0)
+                    client.send(text("QUIT") + more)
+                    self.assertEqual(yars.end()[0], 0)
+
+    def test_quit_and_close(self):
+        for change in SPEEDS:
+            with self.subTest(change.__name__), Yars(change(robot(TCP, 10))) as yars:
+                client = yars.connect()
+                client.send(text("QUIT"))
+                client.close()
+                self.assertEqual(yars.end()[0], 0)
+
+    def test_quit_over_the_pipe(self):
+        for change in SPEEDS:
+            with self.subTest(change.__name__), Yars(change(robot(PIPE, 10))) as yars:
+                yars.connect_pipe().send(text("QUIT"))
+                self.assertEqual(yars.end()[0], 0)
+
+    def test_many_resets(self):
+        """Always a new port, and nothing is left open."""
+        with Yars(robot(TCP, 10), files=64) as yars:
+            client = yars.connect()
+            ports = [client.socket.getpeername()[1]]
+            for _ in range(100):
+                client = yars.restart(client, (0, 0))
+                ports.append(client.socket.getpeername()[1])
+            self.assertEqual(ports, sorted(set(ports)))
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class RandomSeed(unittest.TestCase):
+
+    def runs(self, robot_file, seeds):
+        """What the robot reports after a reset with each of these seeds; None: none is sent."""
+        found = []
+        with Yars(with_noise(robot(robot_file, 10))) as yars:
+            client = yars.connect()
+            for seed in seeds:
+                if seed is not None:
+                    client.send(text("RANDOM SEED") + integer(seed))
+                # twice with a step at rest, so that nothing of the movement before is left
+                client = yars.restart(client, (0, 0))
+                client.move(0, 0)
+                client = yars.restart(client, (0, 0))
+                found.append(drive(client, 5))
+        return found
+
+    def test_the_same_seed_gives_the_same_noise(self):
+        a, b, c = self.runs(TCP, (7, 8, 7))
+        self.assertEqual(a, c)
+        self.assertNotEqual(a, b)
+        self.assertEqual(self.runs(TCP, (7,)), [a])
+
+    def test_it_stays_until_the_next_one(self):
+        a, b = self.runs(TCP, (7, None))
+        self.assertEqual(a, b)
+
+    def test_without_it_each_start_has_new_noise(self):
+        a, b = self.runs(TCP, (None, None))
+        self.assertNotEqual(a, b)
+
+    def test_it_changes_nothing_before_the_reset(self):
+        def run(data):
+            with Yars(with_noise(robot(TCP, 10))) as yars:
+                client = yars.connect()
+                client.send(data)
+                return drive(client, 5)
+
+        self.assertEqual(run(b""), run(text("RANDOM SEED") + integer(7)))
+
+    def test_a_seed_that_is_not_allowed_ends_yars(self):
+        for robot_file in (TCP, PIPE):
+            with self.subTest(over=robot_file.stem), Yars(robot(robot_file, 10)) as yars:
+                client = yars.connect() if robot_file is TCP else yars.connect_pipe()
+                client.send(text("RANDOM SEED") + integer(-1))
+                code, said = yars.end()
+                self.assertEqual(code, 255)
+                self.assertRegex(said, "RANDOM SEED.*from 0 on.*received -1")
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class Configuration(unittest.TestCase):
+
+    def test_each_string_says_one_thing(self):
+        first_words = ("BEGIN ", "END ", "INTEGER ", "DOUBLE ", "NAME ", "DIMENSION ", "INTERNAL DOMAIN ", "EXTERNAL DOMAIN ")
+        for file in (TCP, MUSCLE):
+            with self.subTest(file=file.stem), Yars(robot(file, 10)) as yars:
+                lines = yars.connect().configuration()
+                for line in lines:
+                    self.assertEqual(len(re.findall("INTERNAL DOMAIN|EXTERNAL DOMAIN|DIMENSION|NAME", line)[1:]), 0, line)
+                    self.assertTrue(line.startswith(first_words), line)
+                internal, external = (sum(l.startswith(w) for l in lines) for w in first_words[-2:])
+                self.assertEqual(internal, external)
+                self.assertGreater(internal, 0)
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class ClientsThatComeWithYars(unittest.TestCase):
+    """They connect again after a reset, and report what this test reads itself."""
+
+    def expected(self, change):
+        """Three times the same: a reset, and then ten steps."""
+        runs = []
+        with Yars(change(robot(TCP, 10))) as yars:
+            client = yars.connect()
+            for run in range(3):
+                client = yars.restart(client, (0, 0))
+                client.sensors()
+                for _ in range(10):
+                    client.move(0.6, 0.2)
+                    data = client.sensors()
+                    runs.append((run, struct.unpack(f"<{len(data) // 8}d", data)))
+        return runs
+
+    def check(self, said, change):
+        lines = [line.split() for line in said.splitlines() if re.match(r"client \d:", line)]
+        got = [(int(w[1][0]), tuple(map(float.fromhex, w[2:]))) for w in lines]
+        for ours, theirs in zip(self.expected(change), got):
+            self.assertEqual(ours, theirs)
+        self.assertEqual(len(got), 30, said)
+        self.assertIn("client end", said)
+
+    def run_with(self, command):
+        """command: from the folder and the robot file to the command that starts the client, which starts YARS."""
+        for change in SPEEDS:
+            with self.subTest(change.__name__), tempfile.TemporaryDirectory() as folder:
+                folder = Path(folder)
+                (folder / "lib").symlink_to(YARS.parents[1] / "lib")
+                file = folder / "robot.json"
+                file.write_text(json.dumps(change(robot(TCP, 10))))
+                self.check(self.run_client(command(folder, file), folder), change)
+
+    def run_client(self, command, folder):
+        client = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        try:
+            said = client.communicate(timeout=3 * TIMEOUT)[0]
+        except subprocess.TimeoutExpired:
+            os.killpg(client.pid, signal.SIGKILL)  # also the YARS that it has started
+            said = client.communicate()[0]
+            self.fail(f"the client does not end:\n{said}")
+        self.assertEqual(client.returncode, 0, said)
+        return said
+
+    def test_cpp(self):
+        program = YARS.parent / "cpp_client_tcp"
+        if not program.is_file():
+            self.skipTest("the C++ client was not built")
+        self.run_with(lambda folder, file: [program, folder, f"--xml {file} --nogui", f"{YARS.parent}/"])
+
+    def test_pipe(self):
+        program = YARS.parent / "cpp_client_pipe"
+        if not program.is_file():
+            self.skipTest("the C++ client was not built")
+        for change in SPEEDS:
+            with self.subTest(change.__name__), Yars(change(robot(PIPE, 10))) as yars:
+                yars.connect_pipe()  # only to wait until the pipes are there
+                self.check(self.run_client([program, "yars-pipe"], yars.folder), change)
+                self.assertEqual(yars.end()[0], 0)
+
+    def test_java(self):
+        if not shutil.which("javac") or subprocess.run(["javac", "-version"], capture_output=True).returncode:
+            self.skipTest("no Java")
+        sources = [*(ROOT / "contrib" / "javaClientCom").glob("*.java"), ROOT / "tests" / "integration" / "java" / "Drive.java"]
+        with tempfile.TemporaryDirectory() as classes:
+            subprocess.run(["javac", "-nowarn", "-d", classes, *sources], check=True, capture_output=True)
+            self.run_with(lambda folder, file: ["java", "-cp", classes, "Drive", YARS, "--xml", file, "--nogui"])
 
 
 if __name__ == "__main__":
