@@ -93,13 +93,16 @@ SdlWindow::SdlWindow(int index)
   _movedAtStep = 0;
   _textScale = 0;
   // Auto-enable image capture if frames directory is specified
-  string framesDir = __YARS_GET_FRAMES_DIRECTORY;
-  _imgCaptureRunning = (framesDir.length() > 0);
+  _framesDirectory = __YARS_GET_FRAMES_DIRECTORY;
+  _imgCaptureRunning = (_framesDirectory.length() > 0);
+  // The pictures of all windows have the same names.
+  if (_imgCaptureRunning && _index > 0)
+    _framesDirectory += "/window-" + std::to_string(_index);
   _imgCaptureFrameIndex = 0;
   _firstCapture = true;
   _lastCaptureStep = 0;
   if (_imgCaptureRunning)
-    std::filesystem::create_directories(framesDir);
+    std::filesystem::create_directories(_framesDirectory);
   _followableIndex = 0;
   _closed = false;
   _fps = 0;
@@ -1111,8 +1114,7 @@ void SdlWindow::__captureImageFrame()
   _imgCaptureFrameIndex++;
   ConsoleView::printCapturingInformation(_imgCaptureFrameIndex);
   stringstream oss;
-  string framesDir = __YARS_GET_FRAMES_DIRECTORY;
-  oss << framesDir << "/frame_" << setfill('0') << setw(8)
+  oss << _framesDirectory << "/frame_" << setfill('0') << setw(8)
       << _imgCaptureFrameIndex << ".png";
   // Capture directly from the main render window (already rendered by OgreHandler::step)
   try {

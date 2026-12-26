@@ -122,6 +122,7 @@ private:
     bool _mousePressed;
     bool _imgCaptureRunning;
     int _imgCaptureFrameIndex;
+    string _framesDirectory;
     bool _firstCapture;
     unsigned long _lastCaptureStep;
     int _fps;
