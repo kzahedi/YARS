@@ -9,6 +9,7 @@ tests are skipped.
 
 import copy
 import json
+import math
 import os
 import queue
 import re
@@ -29,6 +30,7 @@ YARS = Path(os.environ.get("YARS_BIN", ROOT / "build" / "bin" / "yars")).resolve
 TCP = ROOT / "xml" / "braitenberg_controller_tcpip.json"
 PIPE = ROOT / "xml" / "braitenberg_controller_named_pipe.json"
 MUSCLE = ROOT / "xml" / "muscle_tcpip.json"
+HUMANOID = ROOT / "xml" / "humanoid.json"
 
 PORT = re.compile(r"--> port (\d+) opened")  # said once for each start of the robots
 TIMEOUT = 10
@@ -706,6 +708,33 @@ class ClientsThatComeWithYars(unittest.TestCase):
         with tempfile.TemporaryDirectory() as classes:
             subprocess.run(["javac", "-nowarn", "-d", classes, *sources], check=True, capture_output=True)
             self.run_with(lambda folder, file: ["java", "-cp", classes, "Drive", YARS, "--xml", file, "--nogui"])
+
+
+@unittest.skipUnless(YARS.is_file(), "no YARS program")
+class Humanoid(unittest.TestCase):
+    """xml/humanoid.json, as docs/Humanoid.md describes it."""
+
+    def after(self, seconds, spring):
+        """Height of the pelvis in m and the largest angle in rad."""
+        whole = json.loads(HUMANOID.read_text())
+        ranges = [axis["deflection"] for joint in whole["yars"]["robots"][0]["actuators"] for axis in joint["rotational"].values()]
+        full = [math.radians(max(-r["min"], r["max"])) for r in ranges]  # rad at a reported 1
+        self.assertEqual(len(full), 31)
+        with Yars(whole) as yars:
+            client = yars.connect()
+            for _ in range(round(seconds * 50)):
+                sensors = struct.unpack("<45d", client.sensors())
+                client.move(*(max(-1.0, min(1.0, -spring * a * f)) for a, f in zip(sensors, full)))
+            return sensors[35], max(abs(a * f) for a, f in zip(sensors, full))
+
+    def test_a_spring_in_each_joint_lets_it_stand(self):
+        height, angle = self.after(10, 8)
+        self.assertAlmostEqual(height, 1.015, delta=0.005)
+        self.assertLess(angle, math.radians(1))
+
+    def test_without_torques_it_collapses(self):
+        height, _ = self.after(4, 0)
+        self.assertLess(height, 0.5)
 
 
 if __name__ == "__main__":
