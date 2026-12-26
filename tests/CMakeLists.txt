@@ -53,6 +53,16 @@ target_compile_definitions(yars_tests PRIVATE
 include(GoogleTest)
 gtest_discover_tests(yars_tests)
 
+# Plays the videos that the built-in recording has written.
+if(YARS_USE_CAPTURE_VIDEO)
+  add_executable(yars_video_tests
+    unit/test_video_capture.cpp
+    ${CMAKE_SOURCE_DIR}/src/yars/view/gui/VideoCapture.cpp)
+  target_include_directories(yars_video_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+  target_link_libraries(yars_video_tests gtest gtest_main PkgConfig::FFMPEG)
+  gtest_discover_tests(yars_video_tests)
+endif()
+
 # Parse-all test driver — black-box: invokes the yars binary on every config
 # enumerated in tests/json_corpus.txt and asserts exit code 0 (parse + 1 iter).
 # Built only if the yars binary is in the build.

@@ -40,9 +40,13 @@ void RuntimeControl::init()
 void RuntimeControl::step()
 {
 #ifdef USE_CAPTURE_VIDEO
-  if (_captureRunning != _recording->record()) {
+  // A recording asked for on the command line lasts until the end. To toggle
+  // it would stop it at the beginning of an interval.
+  if (_captureRunning != _recording->record() &&
+      !__YARS_GET_USE_CAPTURE_CL && __YARS_GET_FRAMES_DIRECTORY.length() == 0)
+  {
+    _captureRunning = !_captureRunning;
     if (_toggleCaptureCallback) _toggleCaptureCallback();
-    _captureRunning = _recording->record();
   }
 #endif // USE_CAPTURE_VIDEO
 

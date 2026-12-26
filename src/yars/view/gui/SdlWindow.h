@@ -16,6 +16,7 @@
 #include <yars/view/gui/VideoCapture.h>
 #endif // USE_CAPTURE_VIDEO
 
+#include <atomic>
 #include <pthread.h>
 
 namespace yars {
@@ -59,8 +60,9 @@ private:
     void __previousFollowMode();
     void __nextFollowable();
     void __previousFollowable();
+    void __capture();
+    void __drawAgain();
     void __captureImageFrame();
-    void __initRenderFrame();
     void __handleFingerUp(SDL_Event &event);
     void __handleFingerDown(SDL_Event &event);
 
@@ -75,21 +77,17 @@ private:
 #ifdef USE_CAPTURE_VIDEO
     void __toggleCaptureMovie();
     void __closeMovie();
-    int __milliSeconds();
     void __captureMovieFrame();
     void __initMovie();
 
     VideoCapture *_videoCapture;
 
     bool _captureRunning;
-    unsigned long _captureStep;
-    unsigned long _capturedTenMinutes;
+    std::atomic<bool> _captureWanted; // the physics thread asks, step() starts and stops
+    int _captureFrameRate;
+    unsigned long _captureStart;
     unsigned long _frameIndex;
-    unsigned long _capturingOffset;
 #endif
-
-    Ogre::RenderTexture *_pRenderTex;
-    Ogre::TexturePtr _renderTexture;
 
     Ogre::RenderWindow *_window;
     Ogre::Camera *_camera;
@@ -111,6 +109,8 @@ private:
     bool _metaPressed;
     bool _imgCaptureRunning;
     int _imgCaptureFrameIndex;
+    bool _firstCapture;
+    unsigned long _lastCaptureStep;
     int _fps;
     unsigned int _lastTime;
     unsigned int _currentTime;
