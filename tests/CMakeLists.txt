@@ -77,6 +77,22 @@ if(Python3_Interpreter_FOUND)
       ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_communication.py
     DEPENDS yars YarsControllerTCPIP YarsControllerNamedPipe
     USES_TERMINAL)
+
+  # Opens windows and looks at their pictures.
+  if(YARS_USE_VISUALISATION)
+    add_library(window_probe SHARED EXCLUDE_FROM_ALL integration/window_probe.cpp)
+    set_target_properties(window_probe PROPERTIES
+      PREFIX ""
+      LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    target_link_libraries(window_probe SDL2::SDL2 ${CMAKE_DL_LIBS})
+    add_custom_target(test_pictures
+      COMMAND ${CMAKE_COMMAND} -E env
+        YARS_BIN=$<TARGET_FILE:yars>
+        YARS_PROBE=$<TARGET_FILE:window_probe>
+        ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_pictures.py
+      DEPENDS yars window_probe
+      USES_TERMINAL)
+  endif()
 endif()
 
 # Enable testing
