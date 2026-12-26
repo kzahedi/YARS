@@ -1,4 +1,5 @@
 #include "OgreHandler.h"
+#include "LightCurve.h"
 #include "MaterialManager.h"
 #include "ShaderManager.h"
 #include "ShadowMapper.h"
@@ -312,6 +313,10 @@ void OgreHandler::setupSceneManager()
   // symlink that the relative path relied on.
   rgm.addResourceLocation(std::string(YARS_SOURCE_DIR) + "/ext/ogre/RTShaderLib",
                           "FileSystem", "OgreInternal");
+  // The part of the generated shaders that belongs to YARS (LightCurve). Ogre
+  // looks for all parts of a shader in the same group.
+  rgm.addResourceLocation(std::string(YARS_SOURCE_DIR) + "/shaders",
+                          "FileSystem", "OgreInternal");
   // Ogre's installed Media/Main ships the shadow-system assets
   // (spot_shadow_fade.dds in particular). SHADOWTYPE_TEXTURE_MODULATIVE
   // looks for these in the OgreInternal resource group; without this
@@ -347,44 +352,23 @@ void OgreHandler::setupSceneManager()
       _materialListener = new SGTechniqueResolverListener(_shaderGenerator);
       Ogre::MaterialManager::getSingleton().addListener(_materialListener);
 
-      // Add SRS_SHADOW_MAPPING to the RTSS template render state BEFORE
-      // any materials get their RTSS techniques generated below. The
-      // template is applied to newly-generated techniques only, so it
-      // must be set up before validateAllMaterials and
-      // createRTSSForLegacyMaterials run. This wires every RTSS-managed
-      // material as a shadow receiver under
-      // SHADOWTYPE_TEXTURE_MODULATIVE_INTEGRATED.
+      // The parts of the generated shaders that all materials share. They must
+      // be set up before validateAllMaterials and createRTSSForLegacyMaterials
+      // run, because only new techniques get them.
       //
-      // Bootstrap LightCount to 1 on the RTSS render state.
-      // IntegratedPSSM3::preAddToRenderState (the SRS_SHADOW_MAPPING
-      // backend) bails out when getLightCount() == 0 and our directional
-      // sun light is created further down in setupSceneManager, AFTER
-      // material validation. setLightCountAutoUpdate stays true so adding
-      // more lights still triggers regeneration; auto-update never
-      // decreases the count, so seeding it with 1 is safe.
+      // No SRS_SHADOW_MAPPING here: the shadows come from the extra pass of
+      // SHADOWTYPE_TEXTURE_MODULATIVE (see __setupShadows), and with both
+      // they would be drawn twice.
       {
         Ogre::RTShader::RenderState *schemRS =
             _shaderGenerator->getRenderState(Ogre::MSN_SHADERGEN);
+        // Seeds the number of lights; it grows by itself, but never shrinks.
         schemRS->setLightCount(1);
-        // SRS_PER_PIXEL_LIGHTING is required for shadows to be visible:
-        // SGX_ShadowPCF4 stores its result in lShadowFactor[i], but only
-        // evaluateLight (per-pixel lighting) consumes that factor. Without
-        // it, RTSS-generated shaders for textured materials end up doing
-        // gl_FragColor = texel * baseColour with no lighting term — the
-        // shadow factor is dead code and the floor stays at full
-        // brightness regardless of the shadow texture content.
         schemRS->addTemplateSubRenderState(
             _shaderGenerator->createSubRenderState(Ogre::RTShader::SRS_PER_PIXEL_LIGHTING));
-        schemRS->addTemplateSubRenderState(
-            _shaderGenerator->createSubRenderState(Ogre::RTShader::SRS_SHADOW_MAPPING));
+        LightCurve::install(_shaderGenerator);
       }
 
-      // Configure the SceneManager's shadow technique BEFORE materials get
-      // their RTSS techniques. IntegratedPSSM3 (the SRS_SHADOW_MAPPING
-      // backend) reads getShadowTextureCount() at technique-generation
-      // time; if shadows are still SHADOWTYPE_NONE it produces a
-      // degenerate shader and the receiver materials end up without a
-      // vertex shader at all on GL3+ core.
       __setupShadows();
 
       // Ensure the RTSS scheme is the active one for all viewports by default.
@@ -429,17 +413,6 @@ void OgreHandler::setupSceneManager()
     }
   }
   // _sceneManager->setSkyBox(true, "YARS/SkyBox", 100000.0);
-
-  _sceneManager->setAmbientLight(Ogre::ColourValue(0.3, 0.3, 0.3)); // Moderate ambient light for better shading
-
-  // Create directional light for proper scene illumination
-  Ogre::SceneNode *node = _sceneManager->getRootSceneNode()->createChildSceneNode("lightNode");
-  Ogre::Light *lightSun = _sceneManager->createLight("sun");
-  lightSun->setType(Ogre::Light::LT_DIRECTIONAL);
-  node->setDirection(Ogre::Vector3(-1, -1, -1));
-  lightSun->setDiffuseColour(1.2, 1.2, 1.0);  // Warm directional light
-  lightSun->setSpecularColour(1.0, 1.0, 0.8); // Warm specular highlights
-  node->attachObject(lightSun);
 
   // Bridge our custom shadowViewProjMatrix uniform into the receiver
   // material each frame, using whatever shadow camera Ogre is driving.

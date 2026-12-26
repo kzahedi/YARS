@@ -26,6 +26,7 @@ set(GUI_SOURCES SdlWindow.cpp
                 ShadowMapper.cpp
                 MaterialManager.cpp
                 ShaderManager.cpp
+                LightCurve.cpp
                 KeyHandler.cpp
                 FollowCamera.cpp
                 GuiMutex.cpp
