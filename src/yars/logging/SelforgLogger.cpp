@@ -1,6 +1,7 @@
 #include <yars/logging/SelforgLogger.h>
 
 #include <yars/util/Timer.h>
+#include <yars/util/FileSystemOperations.h>
 #include <yars/configuration/YarsConfiguration.h>
 
 #ifdef _MSC_VER
@@ -11,7 +12,7 @@
 SelforgLogger::SelforgLogger(DataLoggingSelforg *data, int index)
 {
   _data              = data;
-  // _frequency         = data->frequency();
+  _frequency         = 1; // every physics step is written
   _fileIndex         = index;
   _useFile           = data->useFile();
   _useMatrixviz      = data->useMatrixviz();
@@ -28,7 +29,17 @@ SelforgLogger::SelforgLogger(DataLoggingSelforg *data, int index)
     string dateTimeString;
     Timer::getDateTimeString(&dateTimeString);
     _oss << _data->filename() << "-" << dateTimeString << ".txt";
-    _output.open(_oss.str().c_str());
+    openFile(_output, _oss.str());
+  }
+
+  // Writing to a program that is not there would end YARS
+  for(auto &[use, name] : {std::make_pair(&_useMatrixviz, "matrixviz"), std::make_pair(&_useGuilogger, "guilogger")})
+  {
+    if(*use && !FileSystemOperations::doesExecutableExist(name))
+    {
+      std::cerr << "Warning: " << name << " not found — it is not used for logging." << std::endl;
+      *use = false;
+    }
   }
 
   if(_useMatrixviz) _matrixvizFD = popen("matrixviz","w");

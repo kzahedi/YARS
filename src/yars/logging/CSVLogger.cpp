@@ -28,7 +28,7 @@ void CSVLogger::init()
     _oss << _data->filename() << ".csv";
   }
   if(_data->debug()) cout << "opening " << _oss.str().c_str() << endl;
-  _output.open(_oss.str().c_str());
+  openFile(_output, _oss.str());
   for(std::vector<LoggingModule*>::iterator l = _modules.begin(); l != _modules.end(); l++)
   {
     for(std::vector<string>::iterator v = (*l)->v_begin(); v != (*l)->v_end(); v++)
@@ -71,13 +71,13 @@ void CSVLogger::update()
     {
       _oss << __YARS_GET_STEP << ",";
     }
-    for(int i = 0; i < (int)values.size() - 1; i++)
+    for(int i = 0; i < (int)values.size(); i++)
     {
       string temp = values[i];
       std::replace(temp.begin(), temp.end(), ' ', ',');
-      _oss << temp << ",";
+      _oss << (i > 0 ? "," : "") << temp;
     }
-    _oss << values[values.size() - 1] << endl;
+    _oss << endl;
   }
   _output << _oss.str();
 }

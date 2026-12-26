@@ -26,7 +26,7 @@ void FileLogger::init()
     _oss << _data->filename() << ".txt";
   }
   if(_data->debug()) cout << "opening " << _oss.str().c_str() << endl;
-  _output.open(_oss.str().c_str());
+  openFile(_output, _oss.str());
   for(std::vector<LoggingModule*>::iterator l = _modules.begin(); l != _modules.end(); l++)
   {
     for(std::vector<string>::iterator v = (*l)->v_begin(); v != (*l)->v_end(); v++)

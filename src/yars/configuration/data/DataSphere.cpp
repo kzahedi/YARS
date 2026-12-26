@@ -114,7 +114,8 @@ void DataSphere::_resetTo(const DataObject* other)
   _radius        = sphere->radius();
   _visualise     = sphere->visualise();
   _pose          = sphere->pose();
-  _physics       = sphere->physics();
+  delete _physics;
+  _physics       = sphere->physics()->copy();
 }
 
 string DataSphere::texture()

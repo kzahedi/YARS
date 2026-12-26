@@ -23,39 +23,20 @@ class DataColourFactory
       // Accept CSS-style "#RRGGBB[AA]" (canonical in JSON configs) as
       // well as the bare "RRGGBB[AA]" hex form.
       if(value.length() > 0 && value[0] == '#') value = value.substr(1);
-      char *red   = new char[3];
-      char *green = new char[3];
-      char *blue  = new char[3];
-      char *alpha = new char[3];
-      red[0]   = value[0];
-      red[1]   = value[1];
-      red[2]   = 0;
-      green[0] = value[2];
-      green[1] = value[3];
-      green[2] = 0;
-      blue[0]  = value[4];
-      blue[1]  = value[5];
-      blue[2]  = 0;
-      alpha[0] = 'F';
-      alpha[1] = 'F';
-      alpha[2] = 0;
-      if(value.length() == 8)
-      {
-        alpha[0] = value[6];
-        alpha[1] = value[7];
-      }
-      double r = ((double)strtol(red,   NULL, 16)) / (double)255;
-      double g = ((double)strtol(green, NULL, 16)) / (double)255;
-      double b = ((double)strtol(blue,  NULL, 16)) / (double)255;
-      double a = ((double)strtol(alpha, NULL, 16)) / (double)255;
-      color.setRed(r);
-      color.setGreen(g);
-      color.setBlue(b);
-      color.setAlpha(a);
-      delete [] red;
-      delete [] green;
-      delete [] blue;
-      delete [] alpha;
+      // Anything else leaves the colour as it is (JsonCheck says so).
+      if(value.length() < 6 || value.find_first_not_of("0123456789abcdefABCDEF") < 6) return;
+      const bool hasAlpha = value.length() == 8 && value.find_first_not_of("0123456789abcdefABCDEF") == string::npos;
+
+      color.setRed(__part(value, 0));
+      color.setGreen(__part(value, 2));
+      color.setBlue(__part(value, 4));
+      color.setAlpha(hasAlpha ? __part(value, 6) : 1.0);
+    }
+
+  private:
+    static double __part(const string &value, size_t index)
+    {
+      return ((double)strtol(value.substr(index, 2).c_str(), NULL, 16)) / (double)255;
     }
 };
 

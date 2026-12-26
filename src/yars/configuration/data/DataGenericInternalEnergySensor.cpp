@@ -77,6 +77,7 @@ void DataGenericInternalEnergySensor::_resetTo(const DataSensor *sensor)
   _name    = other->name();
   // deep copy: aliasing another sensor's noise would double-free
   _noise.reset(other->noise() ? other->noise()->copy() : nullptr);
-  _filter  = other->filter();
+  delete _filter;
+  _filter = other->filter() ? other->filter()->copy() : nullptr;
   _mapping = other->mapping();
 }

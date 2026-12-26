@@ -9,6 +9,8 @@
 
 #include <yars/configuration/data/XmlChangeLog.h>
 
+#include <regex>
+
 using namespace std;
 
 ProgramOptions::ProgramOptions(int argc, char **argv,
@@ -123,6 +125,7 @@ ProgramOptions::ProgramOptions(int argc, char **argv,
     _app.parse(argc, argv);
   } catch (const CLI::ParseError &e) {
     if (e.get_exit_code() != 0) {
+      cerr << e.what() << endl;
       cout << _app.help() << endl;
       __exit(e.get_exit_code());
     }
@@ -169,7 +172,7 @@ void ProgramOptions::__parseProgramOptionsParameters()
       cout << "  " << opt << endl;
     }
     cout << "Please use --help to check." << endl;
-    __exit(0);
+    __exit(1);
   }
 
   if (_debugSet)              __setDebugLevel();
@@ -256,14 +259,23 @@ void ProgramOptions::__license()
   __exit(0);
 }
 
+bool ProgramOptions::__positive(const string &option, double value)
+{
+  if (value > 0) return true;
+  cerr << "WARNING: --" << option << " is " << value << ", but must be larger than 0 — it is ignored" << endl;
+  return false;
+}
+
 void ProgramOptions::__simulationFrequency()
 {
-  _cc->setDefaultSimulatorFrequency(_configuration->simulationFrequency);
+  if (__positive(__PO_OPTION_SIMULATION_FREQUENCY, _configuration->simulationFrequency))
+    _cc->setDefaultSimulatorFrequency(_configuration->simulationFrequency);
 }
 
 void ProgramOptions::__controlFrequency()
 {
-  _cc->setDefaultControllerFrequency(_configuration->controllerUpdateFrequency);
+  if (__positive(__PO_OPTION_CONTROL_FREQUENCY, _configuration->controllerUpdateFrequency))
+    _cc->setDefaultControllerFrequency(_configuration->controllerUpdateFrequency);
 }
 
 void ProgramOptions::__setRandomSeed()
@@ -307,7 +319,7 @@ void ProgramOptions::__setDebugLevel()
     return;
   };
   cout << __PO_OPTION_DEBUG_LEVEL_FAIL << _configuration->debug << endl;
-  __exit(0);
+  __exit(1);
 }
 
 void ProgramOptions::__capture()
@@ -315,145 +327,19 @@ void ProgramOptions::__capture()
   _cc->setUseCapture(true);
 }
 
-int ProgramOptions::__getX(string s)
-{
-  string t = "";
-  int index  = 0;
-  while(s[index] != '-' && s[index] != '+') index++;
-
-  for(size_t i = index; i < s.length(); i++)
-  {
-    switch(s[i])
-    {
-      case '0': case '1': case '2': case '3': case '4':
-      case '5': case '6': case '7': case '8': case '9':
-        t = t + s[i];
-        break;
-      case '-':
-      case '+':
-        if(t.length() > 0)
-        {
-          return atoi(t.c_str());
-        }
-        else
-        {
-          t = t + s[i];
-        }
-        break;
-      default:
-        YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-        break;
-    }
-  }
-
-  if(t.length() == 0)
-  {
-    YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-  }
-  return atoi(t.c_str());
-}
-
-int ProgramOptions::__getY(string s)
-{
-  string t   = "";
-  int index  = 0;
-  while(s[index] != '-' && s[index] != '+') index++;
-  index++;
-  while(s[index] != '-' && s[index] != '+') index++;
-
-  for(size_t i = index; i < s.length(); i++)
-  {
-    switch(s[i])
-    {
-      case '0': case '1': case '2': case '3': case '4':
-      case '5': case '6': case '7': case '8': case '9':
-      case '-':
-      case '+':
-        t = t + s[i];
-        break;
-      default:
-        YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-        break;
-    }
-  }
-
-  if(t.length() == 0)
-  {
-    YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-  }
-  return atoi(t.c_str());
-}
-
-int ProgramOptions::__getW(string s)
-{
-  if(s[0] < 48 || s[0] > 57) return 0;
-  string t   = "";
-
-  for(size_t i = 0; i < s.length(); i++)
-  {
-    switch(s[i])
-    {
-      case '0': case '1': case '2': case '3': case '4':
-      case '5': case '6': case '7': case '8': case '9':
-        t = t + s[i];
-        break;
-      case '-':
-      case '+':
-      case 'x':
-        return atoi(t.c_str());
-        break;
-      default:
-        YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-        break;
-    }
-  }
-
-  if(t.length() == 0)
-  {
-    YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-  }
-  return atoi(t.c_str());
-}
-
-int ProgramOptions::__getH(string s)
-{
-  string t   = "";
-  size_t index  = 0;
-  while(s[index] != 'x') index++;
-  index++;
-
-  for(size_t i = index; i < s.length(); i++)
-  {
-    switch(s[i])
-    {
-      case '0': case '1': case '2': case '3': case '4':
-      case '5': case '6': case '7': case '8': case '9':
-        t = t + s[i];
-        break;
-      case '-':
-      case '+':
-        return atoi(t.c_str());
-        break;
-      default:
-        YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-        break;
-    }
-  }
-
-  if(t.length() == 0)
-  {
-    YarsErrorHandler::push("Unknown positions string: \"%s\".", s.c_str());
-  }
-  return atoi(t.c_str());
-}
-
 void ProgramOptions::__geometry()
 {
-  int w = __getW(_configuration->geometryString);
-  int h = __getH(_configuration->geometryString);
-  int x = __getX(_configuration->geometryString);
-  int y = __getY(_configuration->geometryString);
-  _cc->setWindowGeometry(w,h,x,y);
+  // 800x600+10+20, both parts may be left out
+  static const regex size_position("(?:([0-9]{1,5})x([0-9]{1,5}))?(?:([+-][0-9]{1,5})([+-][0-9]{1,5}))?");
+  smatch m;
+  if (_configuration->geometryString.empty() ||
+      !regex_match(_configuration->geometryString, m, size_position))
+  {
+    YarsErrorHandler::push("--geometry is \"%s\", but must look like 800x600+10+20, 800x600 or +10+20",
+                           _configuration->geometryString.c_str());
+  }
+  const auto number = [&m](int i) { return m[i].matched ? atoi(m[i].str().c_str()) : 0; };
+  _cc->setWindowGeometry(number(1), number(2), number(3), number(4));
 }
 
 void ProgramOptions::__captureFrameRate()
@@ -484,7 +370,8 @@ void ProgramOptions::__pause()
 void ProgramOptions::__realTime()
 {
   _cc->setUseRealTimeMode(true);
-  _cc->setRealTimeFactor(1.0/_configuration->realtimeFactor);
+  if (__positive(__PO_OPTION_REALTIME, _configuration->realtimeFactor))
+    _cc->setRealTimeFactor(1.0/_configuration->realtimeFactor);
 }
 
 void ProgramOptions::__texture()
@@ -499,12 +386,12 @@ void ProgramOptions::__gui()
 
 void ProgramOptions::__controller()
 {
-  _cc->setUseController(true);
+  _cc->setUseController(false);
 }
 
 void ProgramOptions::__trace()
 {
-  _cc->setUseTraces(_configuration->useTraces);
+  _cc->setUseTraces(true);
 }
 
 void ProgramOptions::__printTime()

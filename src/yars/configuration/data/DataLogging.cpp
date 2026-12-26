@@ -146,7 +146,6 @@ void DataLogging::checkGeoms(DataObjects *geoms)
       if (o->name() == lo->target())
       {
         lo->set(o);
-        break;
       }
     }
   }
@@ -161,7 +160,6 @@ void DataLogging::checkSensors(DataSensors *sensors)
       if (s->name() == ls->target())
       {
         ls->set(s);
-        break;
       }
     }
   }
@@ -176,7 +174,6 @@ void DataLogging::checkActuators(DataActuators *actuators)
       if (a->name() == la->target())
       {
         la->set(a);
-        break;
       }
     }
   }
@@ -186,12 +183,12 @@ void DataLogging::checkControllers(DataControllers *controllers)
 {
   for (auto *c : *controllers)
   {
+    if (c == NULL) continue; // a robot without a controller
     for (auto *lc : _controllers)
     {
-      if (c->name() == lc->target())
+      if (c->moduleName() == lc->target())
       {
         lc->set(c);
-        break;
       }
     }
   }

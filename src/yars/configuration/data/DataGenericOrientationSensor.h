@@ -12,6 +12,7 @@
 # define YARS_STRING_GENERIC_ORIENTATION_SENSOR_DEFINITION (char*)"orientation_definition"
 
 #include <string>
+#include <vector>
 
 using namespace std;
 
@@ -58,13 +59,13 @@ class DataGenericOrientationSensor : public DataSensor
     void _resetTo(const DataSensor *sensor);
 
   private:
-    bool _x;
-    bool _y;
-    bool _z;
-    int  _dimension;
+    bool _x = false;
+    bool _y = false;
+    bool _z = false;
+    int  _dimension = 0;
     bool _useDegree;
 
-    double* _value;
+    std::vector<double> _value;
     pthread_mutex_t _mutex = PTHREAD_MUTEX_INITIALIZER;
 };
 

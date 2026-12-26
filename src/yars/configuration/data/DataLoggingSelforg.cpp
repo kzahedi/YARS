@@ -137,10 +137,12 @@ void DataLoggingSelforg::add(DataParseElement *element)
   if(element->opening(YARS_STRING_GUILOGGER))
   {
     element->set(YARS_STRING_STEP_SIZE, _guiloggerStepSize);
+    if(_guiloggerStepSize < 1) _guiloggerStepSize = 1;
   }
   if(element->opening(YARS_STRING_MATRIXVIZ))
   {
     element->set(YARS_STRING_STEP_SIZE, _matrixvizStepSize);
+    if(_matrixvizStepSize < 1) _matrixvizStepSize = 1;
   }
 }
 

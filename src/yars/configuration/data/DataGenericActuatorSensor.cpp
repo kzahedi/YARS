@@ -116,7 +116,7 @@ void DataGenericActuatorSensor::add(DataParseElement *element)
         _logName.push_back(_name + " (z linear deflection)");
       }
     }
-    _dimension++;
+    _dimension = _types.size();
   }
 
   if(element->opening(YARS_STRING_VELOCITY))
@@ -157,7 +157,7 @@ void DataGenericActuatorSensor::add(DataParseElement *element)
         _logName.push_back(_name + " (z linear velocity)");
       }
     }
-    _dimension++;
+    _dimension = _types.size();
   }
 
   if(element->opening(YARS_STRING_MAPPING))
@@ -271,6 +271,9 @@ void DataGenericActuatorSensor::setExternalValue(int index, double v)
 
 void DataGenericActuatorSensor::__setMapping()
 {
+  // An axis may lack its mapping or its domain
+  _mapping.resize(_dimension);
+  _domain.resize(_dimension);
   _externalDomain.clear();
   _internalDomain.clear();
   _internalExternalMapping.clear();
@@ -336,16 +339,16 @@ void DataGenericActuatorSensor::_resetTo(const DataSensor *sensor)
   _name    = other->name();
   _object  = other->object();
   _dimension = other->_dimension;
-  _types.clear();
-  _mapping.clear();
-  _domain.clear();
+  _types   = other->_types;
+  _mapping = other->_mapping;
+  _domain  = other->_domain;
+  // Deep copies, because each sensor deletes its own
+  for(DataFilter *f : _filter) delete f;
+  for(DataNoise  *n : _noise)  delete n;
   _filter.clear();
   _noise.clear();
-  for(int i = 0; i < _types.size();   i++) other->_types.push_back(_types[i]);
-  for(int i = 0; i < _mapping.size(); i++) other->_mapping.push_back(_mapping[i]);
-  for(int i = 0; i < _domain.size();  i++) other->_domain.push_back(_domain[i]);
-  for(int i = 0; i < _filter.size();  i++) other->_filter.push_back(_filter[i]->copy());
-  for(int i = 0; i < _noise.size();   i++) other->_noise.push_back(_noise[i]->copy());
+  for(DataFilter *f : other->_filter) _filter.push_back(f->copy());
+  for(DataNoise  *n : other->_noise)  _noise.push_back(n->copy());
   __setMapping();
 }
 

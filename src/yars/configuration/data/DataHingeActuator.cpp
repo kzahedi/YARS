@@ -11,6 +11,7 @@
 #include <yars/util/YarsErrorHandler.h>
 #include <yars/defines/mutex.h>
 #include <cstdlib>
+#include <stdexcept>
 #include <vector>
 
 #define YARS_STRING_FRICTION (char *)"friction"
@@ -282,6 +283,9 @@ void DataHingeActuator::__close()
     _controlType = DATA_ACTUATOR_CONTROL_FORCE_VELOCITY;
   if (_jointType == YARS_STRING_FORCE_ANGULAR)
     _controlType = DATA_ACTUATOR_CONTROL_FORCE_ANGULAR;
+  if (_controlType == 0)
+    throw std::runtime_error("hinge '" + _name + "' needs a type: \"angular\", \"velocity\", "
+                             "\"force\", \"force and velocity\" or \"force and angle\"");
 
   _deflection.min = DEG_TO_RAD(_deflection.min);
   _deflection.max = DEG_TO_RAD(_deflection.max);

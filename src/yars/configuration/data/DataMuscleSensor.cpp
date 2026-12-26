@@ -2,6 +2,8 @@
 #include "DataBinding.h"
 #include "DataDomainFactory.h"
 
+#include <stdexcept>
+
 # define YARS_STRING_MAPPING            (char*)"mapping"
 # define YARS_STRING_POSE               (char*)"pose"
 # define YARS_STRING_NAME               (char*)"name"
@@ -63,12 +65,16 @@ void DataMuscleSensor::add(DataParseElement *element)
 
   if(element->opening(YARS_STRING_MAPPING))
   {
+    if(_dmIndex >= _dimension)
+      throw std::runtime_error("muscle sensor '" + _name + "' has more than " +
+                               std::to_string(_dimension) + " pairs of domain and mapping");
     DataDomainFactory::set(_mapping[_dmIndex], element);
     _dmIndex++; // mapping follows domain
   }
    if(element->opening(YARS_STRING_DOMAIN))
   {
-    DataDomainFactory::set(_domain[_dmIndex], element);
+    // One too many is reported with its mapping
+    if(_dmIndex < _dimension) DataDomainFactory::set(_domain[_dmIndex], element);
   } 
   if(element->opening(YARS_STRING_NOISE))
   {
@@ -153,7 +159,8 @@ void DataMuscleSensor::_resetTo(const DataSensor *sensor)
     _mapping[i] = other->mapping(i);
     _domain[i] = other->domain(i);
   }
-  _filter  = other->filter();
+  delete _filter;
+  _filter = other->filter() ? other->filter()->copy() : nullptr;
   // deep copy: aliasing another sensor's noise would double-free
   _noise.reset(other->noise() ? other->noise()->copy() : nullptr);
   __setMapping();

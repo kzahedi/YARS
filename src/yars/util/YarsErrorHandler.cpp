@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-#include <string.h>
+#include <vector>
 
 YarsErrorHandler *YarsErrorHandler::_me = NULL;
 
@@ -29,35 +29,29 @@ string YarsErrorHandler::message()
 
 void YarsErrorHandler::push()
 {
-  cerr << _me->str().c_str() << endl;
+  cerr << instance()->str() << endl;
   exit(-1);
 }
 
 void YarsErrorHandler::push(string message)
 {
-  (*_me) << message;
-  _me->push();
+  (*instance()) << message;
+  push();
 }
 
 void YarsErrorHandler::push(const char *message, ...)
 {
-  va_list ap;
+  va_list ap, again;
   va_start(ap, message);
-  int result = -1;
-  int length = 256;
-  char *buffer = 0;
-  while (result == -1)
-  {
-    if (buffer)
-      delete[] buffer;
-    buffer = new char[length + 1];
-    memset(buffer, 0, length + 1);
-    result = vsnprintf(buffer, length, message, ap);
-    length *= 2;
-  }
-  std::string s(buffer);
-  delete[] buffer;
+  va_copy(again, ap); // vsnprintf uses up its arguments
+  const int length = vsnprintf(NULL, 0, message, ap);
   va_end(ap);
-  (*_me) << s;
-  _me->push();
+
+  std::vector<char> buffer(length < 0 ? 1 : length + 1, '\0');
+  if (length > 0)
+    vsnprintf(buffer.data(), buffer.size(), message, again);
+  va_end(again);
+
+  (*instance()) << buffer.data();
+  push();
 }

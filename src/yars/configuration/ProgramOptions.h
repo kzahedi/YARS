@@ -57,10 +57,7 @@ class ProgramOptions
     void __useCR();
     void __geometry();
     void __setRandomSeed();
-    int  __getX(std::string s);
-    int  __getY(std::string s);
-    int  __getW(std::string s);
-    int  __getH(std::string s);
+    bool __positive(const std::string &option, double value);
 
     // end
     void __parseProgramOptionsParameters();

@@ -19,6 +19,8 @@ ConfigurationContainer::ConfigurationContainer()
   _currentRealTime            = 0.0;
 
   _useWindowGeometry          = false;
+  _winWidth                   = 0;
+  _winHeight                  = 0;
   _winPositionX               = 0;
   _winPositionY               = 0;
 
@@ -118,6 +120,10 @@ ConfigurationContainer::ConfigurationContainer()
   pthread_mutex_init(&_xmlMutex,                        &pthread_mutexattr_default);
   pthread_mutex_init(&_silentMutex,                     &pthread_mutexattr_default);
   pthread_mutex_init(&_randomSeedMutex,                 &pthread_mutexattr_default);
+  pthread_mutex_init(&_yarsMutex,                       &pthread_mutexattr_default);
+  pthread_mutex_init(&_videoCodecMutex,                 &pthread_mutexattr_default);
+  pthread_mutex_init(&_useCRMutex,                      &pthread_mutexattr_default);
+  pthread_mutex_init(&_usePrintConfigurationMutex,      &pthread_mutexattr_default);
   pthread_mutex_init(&_windowPosition,                  &pthread_mutexattr_default);
 #endif // USE_THREAD_SAFE
 };

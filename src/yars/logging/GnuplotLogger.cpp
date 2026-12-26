@@ -36,6 +36,7 @@ void GnuplotLogger::init()
   }
   _gnuplotFD = popen("gnuplot","w");
   if(_gnuplotFD == NULL) YarsErrorHandler::push("Cannot open gnuplot executable");
+  _labels.clear(); // init is called again after a reset
   for(std::vector<LoggingModule*>::iterator l = _modules.begin(); l != _modules.end(); l++)
   {
     for(std::vector<string>::iterator v = (*l)->v_begin(); v != (*l)->v_end(); v++)
@@ -54,6 +55,7 @@ void GnuplotLogger::init()
 void GnuplotLogger::update()
 {
   if (_gnuplotFD == NULL) return;  // gnuplot not available
+  if (_labels.empty())    return;  // nothing to plot
   std::vector<string> values;
   _oss.str("");
   for(std::vector<LoggingModule*>::iterator l = _modules.begin(); l != _modules.end(); l++)
@@ -65,7 +67,7 @@ void GnuplotLogger::update()
   }
   if(values.size() > 0)
   {
-    for(int i = 0; i < (int)values.size(); i++)
+    for(int i = 0; i < (int)values.size() && i < (int)_buffer.size(); i++)
     {
       _buffer[i].push_back(values[i]);
     }
@@ -94,15 +96,15 @@ void GnuplotLogger::update()
       fprintf(_gnuplotFD, "%s", _oss.str().c_str());
       _firstCall = false;
     }
-    if(_pairwise)
+    if(_pairwise && _labels.size() > 1)
     {
       _oss << "plot '-' using 1:2 title \"" << _labels[0] << "," << _labels[1] << "\" with lines lw 2 ";
-      for(int i = 1; i < (int)_labels.size()-2; i+=2)
+      for(int i = 1; i + 2 < (int)_labels.size(); i+=2)
       {
         _oss << ", '-' using 1:2 title \"" << _labels[i+1] << ", " << _labels[i+2] << "\" with lines lw 2 ";
       }
       _oss << endl;
-      for(int i = 0; i < (int)_buffer.size(); i+=2)
+      for(int i = 0; i + 1 < (int)_buffer.size(); i+=2)
       {
         for(int j = 0; j < (int)_buffer[i].size(); j++)
         {

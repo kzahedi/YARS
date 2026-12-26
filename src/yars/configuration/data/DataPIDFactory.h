@@ -23,6 +23,7 @@ class DataPIDFactory
       element->set(YARS_STRING_I, i);
       element->set(YARS_STRING_D, d);
       element->set(YARS_STRING_SIZE, size);
+      if(size < 1) size = pid.size(); // the errors are kept in a ring
 
       pid.setPID(p, i, d, size);
     }

@@ -12,7 +12,8 @@ BlenderLogger::BlenderLogger(DataLoggingBlender *data)
   {
     if (__YARS_GET_SIMULATOR_FREQUENCY % _data->framerate() != 0)
     {
-      YarsErrorHandler::push("Simulator frequency must be a multiple of the blender frame rate.");
+      YarsErrorHandler::push("logging.blender.framerate is %d, but simulator.frequency (%d) must be a multiple of it",
+                             _data->framerate(), __YARS_GET_SIMULATOR_FREQUENCY);
     }
     _step = __YARS_GET_SIMULATOR_FREQUENCY / _data->framerate();
   }
@@ -51,14 +52,14 @@ void BlenderLogger::init()
   _oss << "opening " << _data->filename();
   Y_INFO(_oss.str());
 
-  _output.open(_data->filename().c_str());
+  openFile(_output, _data->filename());
   if (_data->cfg() != "")
   {
     _oss.str("");
     _oss << "writing cfg file " << _data->cfg();
     Y_INFO(_oss.str());
     ofstream names;
-    names.open(_data->cfg().c_str());
+    openFile(names, _data->cfg());
     names << "Frame Index" << endl;
     DataRobots *robots = Data::instance()->current()->robots();
     for (DataRobots::iterator r = robots->begin(); r != robots->end(); r++)

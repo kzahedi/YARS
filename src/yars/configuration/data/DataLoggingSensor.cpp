@@ -51,7 +51,7 @@ DataLoggingSensor::DataLoggingSensor(DataNode *parent)
 
 DataLoggingSensor::~DataLoggingSensor()
 {
-  if(_sensor != NULL) delete _sensor;
+  // _sensor belongs to the robot
   clear();
 }
 

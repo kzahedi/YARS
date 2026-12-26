@@ -217,7 +217,14 @@ void YarsConfiguration::__readXmlFiles()
 
   DataRobotSimulationDescription *spec = Data::instance()->newSpecification();
   std::vector<string> errors;
-  if (!yars::parseJsonConfig(xml, spec, errors))
+  // Printed as soon as they are known: reading may end YARS (YarsErrorHandler),
+  // and a warning often explains why.
+  const auto warn = [](const string &warning)
+  {
+    if (Y_GET_DEBUG_LEVEL != YARS_FATAL) // --silent
+      cerr << "WARNING: " + warning + "\n";
+  };
+  if (!yars::parseJsonConfig(xml, spec, errors, warn))
   {
     for (auto &e : errors)
       cout << "ERROR: " << e << endl;
@@ -532,14 +539,14 @@ void YarsConfiguration::__writeConfig()
                   << endl
                   << endl
                   << "### GUI" << endl;
-  configOutStream << __PO_OPTION_REALTIME
-                  << " = " << __writeBool(__YARS_GET_USE_REAL_TIME) << endl;
+  configOutStream << (__YARS_GET_USE_REAL_TIME ? "" : "# ") << __PO_OPTION_REALTIME
+                  << " = " << _programOptions->realtimeFactor << endl;
   configOutStream << __PO_OPTION_TEXTURE
                   << " = " << __writeBool(_programOptions->useTextures) << endl;
   configOutStream << __PO_OPTION_GUI
-                  << " = " << __writeBool(__YARS_GET_USE_VISUALISATION) << endl;
+                  << " = " << __writeBool(!__YARS_GET_USE_VISUALISATION) << endl;
   configOutStream << __PO_OPTION_TRACE
-                  << " = " << __writeBool(_programOptions->useTraces) << endl;
+                  << " = " << __writeBool(__YARS_GET_USE_TRACES) << endl;
   configOutStream << ((getUseFollowMode()) ? "" : "# ") << __PO_OPTION_FOLLOW
                   << " = " << _programOptions->followMode << endl;
   configOutStream << __PO_OPTION_ON_SCREEN_DISPLAY
@@ -667,6 +674,9 @@ void YarsConfiguration::__setControllerPaths()
   if (robots == NULL)
     return;
 
+  // Not _directories: that one was made before --lib was read
+  Directories directories;
+
   for (std::vector<DataRobot *>::iterator i = robots->begin(); i != robots->end(); i++)
   {
     DataRobot *robot = *i;
@@ -674,7 +684,7 @@ void YarsConfiguration::__setControllerPaths()
     {
       string module = robot->controller()->module();
       string result;
-      if (!_directories->library(&result, module))
+      if (!directories.library(&result, module))
       {
         YarsErrorHandler *e = YarsErrorHandler::instance();
         (*e) << "Robot " << robot->name()

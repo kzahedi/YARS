@@ -113,7 +113,8 @@ void DataCapsule::_resetTo(const DataObject* other)
   _dimension     = ccylinder->dimension();
   _visualise     = ccylinder->visualise();
   _pose          = ccylinder->pose();
-  _physics       = ccylinder->physics();
+  delete _physics;
+  _physics       = ccylinder->physics()->copy();
 }
 
 string DataCapsule::texture(int index)

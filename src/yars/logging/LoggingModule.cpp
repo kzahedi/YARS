@@ -125,6 +125,7 @@ string LoggingModule::getActuatorExternalValues(string)
   _oss.str("");
   for (int i = 0; i < _actuator->dimension(); i++)
   {
+    if (i > 0) _oss << " ";
     _oss << _actuator->externalValue(i);
   }
   return _oss.str();
@@ -135,6 +136,7 @@ string LoggingModule::getActuatorInternalValues(string)
   _oss.str("");
   for (int i = 0; i < _actuator->dimension(); i++)
   {
+    if (i > 0) _oss << " ";
     _oss << _actuator->internalValue(i);
     if (_actuator->type() == DATA_ACTUATOR_MUSCLE)
     {
@@ -153,6 +155,7 @@ string LoggingModule::getActuatorDesiredValues(string)
   _oss.str("");
   for (int i = 0; i < _actuator->dimension(); i++)
   {
+    if (i > 0) _oss << " ";
     _oss << _actuator->getExternalDesiredValue(i);
   }
   return _oss.str();
@@ -163,6 +166,7 @@ string LoggingModule::getActuatorAppliedForce(string)
   _oss.str("");
   for (int i = 0; i < _actuator->dimension(); i++)
   {
+    if (i > 0) _oss << " ";
     _oss << _actuator->getAppliedForce(i);
   }
   return _oss.str();
@@ -173,6 +177,7 @@ string LoggingModule::getActuatorAppliedVelocity(string)
   _oss.str("");
   for (int i = 0; i < _actuator->dimension(); i++)
   {
+    if (i > 0) _oss << " ";
     _oss << _actuator->getAppliedVelocity(i);
   }
   return _oss.str();
@@ -196,29 +201,24 @@ string LoggingModule::getControllerVariable(string argument)
 
   if (_controller->getLoggable(argument, _matrix))
   {
-    for (int r = 0; r < _matrix.rows() - 1; r++)
+    for (int r = 0; r < _matrix.rows(); r++)
     {
       for (int c = 0; c < _matrix.cols(); c++)
       {
+        if (r + c > 0) _oss << " ";
         _oss << _matrix(r, c);
       }
     }
-    int max_r = _matrix.rows() - 1;
-    for (int c = 0; c < _matrix.cols() - 1; c++)
-    {
-      _oss << _matrix(max_r, c);
-    }
-    _oss << _matrix(_matrix.rows() - 1, _matrix.cols() - 1);
     return _oss.str();
   }
 
   if (_controller->getLoggable(argument, _vector))
   {
-    for (int i = 0; i < (int)_vector.size() - 1; i++)
+    for (int i = 0; i < (int)_vector.size(); i++)
     {
+      if (i > 0) _oss << " ";
       _oss << _vector[i];
     }
-    _oss << _vector[_vector.size() - 1];
     return _oss.str();
   }
 

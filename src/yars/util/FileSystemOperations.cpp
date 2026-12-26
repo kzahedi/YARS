@@ -298,7 +298,8 @@ void FileSystemOperations::createDir(string dirName)
 bool FileSystemOperations::doesExecutableExist(string exe)
 {
   fs::path path;
-  string path_string = string(getenv("PATH"));
+  const char *path_value = getenv("PATH");
+  string path_string = path_value == NULL ? "" : path_value;
   if (path_string.length() == 0)
     YarsErrorHandler::push("Cannot read PATH system variable.");
 

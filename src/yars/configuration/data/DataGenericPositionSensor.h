@@ -10,6 +10,7 @@
 # define YARS_STRING_GENERIC_POSITION_SENSOR_DEFINITION (char*)"position_definition"
 
 #include <string>
+#include <vector>
 #include <pthread.h>
 
 using namespace std;
@@ -56,12 +57,12 @@ class DataGenericPositionSensor : public DataSensor
     void _resetTo(const DataSensor *sensor);
 
   private:
-    bool      _x;
-    bool      _y;
-    bool      _z;
-    int       _dimension;
+    bool      _x = false;
+    bool      _y = false;
+    bool      _z = false;
+    int       _dimension = 0;
 
-    double* _value;
+    std::vector<double> _value;
     pthread_mutex_t _mutex = PTHREAD_MUTEX_INITIALIZER;
 };
 

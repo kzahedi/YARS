@@ -1,0 +1,4 @@
+#include <yars/configuration/json/JsonCheck.h>
+
+// schema/yars-config.schema.json, put in here by CMake
+const char *const yars::CONFIG_SCHEMA = R"yars-schema(@YARS_CONFIG_SCHEMA@)yars-schema";

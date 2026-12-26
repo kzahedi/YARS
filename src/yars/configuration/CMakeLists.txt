@@ -94,8 +94,17 @@ set(CFG_SRC YarsConfiguration.cpp
             data/DataMeshVisualisation.cpp
             data/DataSoftBodyParameters.cpp
 
+            json/JsonCheck.cpp
             json/JsonParser.cpp
+            ${CMAKE_CURRENT_BINARY_DIR}/ConfigSchema.cpp
             )
+
+# YARS checks configs with the same schema that editors use. It is compiled
+# in, so that the binary needs no further file.
+set(YARS_CONFIG_SCHEMA_FILE ${PROJECT_SOURCE_DIR}/schema/yars-config.schema.json)
+file(READ ${YARS_CONFIG_SCHEMA_FILE} YARS_CONFIG_SCHEMA)
+configure_file(json/ConfigSchema.cpp.in ConfigSchema.cpp @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${YARS_CONFIG_SCHEMA_FILE})
 
 add_library(YarsConfiguration ${LIBRARY_TYPE} ${CFG_SRC})
 
