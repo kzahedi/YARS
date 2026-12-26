@@ -66,5 +66,16 @@ add_custom_target(test_json_parse
   WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
   USES_TERMINAL)
 
+# Talks to a running yars over TCP and over the named pipe.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_custom_target(test_communication
+    COMMAND ${CMAKE_COMMAND} -E env
+      YARS_BIN=$<TARGET_FILE:yars>
+      ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_communication.py
+    DEPENDS yars YarsControllerTCPIP YarsControllerNamedPipe
+    USES_TERMINAL)
+endif()
+
 # Enable testing
 enable_testing()

@@ -96,7 +96,12 @@ void Robot::controllerUpdate()
     {
       _controller->setSensorValues(_data->sv_begin(), _data->sv_end());
       _controller->unsetStatus();
+      // The controllers come one after the other, so each one sees what the
+      // one before has set. Data::initialise leaves the simulator alone in a
+      // reset, therefore the number stays.
+      _controller->setSolverIterations(__YARS_GET_SOLVER_ITERATIONS);
       _controller->update();
+      Data::instance()->current()->simulator()->setSolverIterations(_controller->getSolverIterations());
       _reset = _controller->isReset();
       _quit = _controller->isQuit();
       _seed = _controller->getSeed();

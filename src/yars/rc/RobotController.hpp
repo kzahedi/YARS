@@ -39,6 +39,7 @@ public:
     status.reset = false;
     status.quit = false;
     seed = -1; // -1 means it will not be set
+    _solverIterations = 0;
   }
 
   virtual ~RobotController(){};
@@ -71,6 +72,30 @@ public:
   {
     return seed;
   }
+
+  /**
+     * How often the solver goes over all joints and contacts within one physics
+     * step. The simulator says the number in use before each update and takes
+     * it back afterwards, so a controller changes it by setting it in update().
+     * It belongs to the simulation: the last controller that sets it decides.
+     */
+  int getSolverIterations()
+  {
+    return _solverIterations;
+  }
+
+  void setSolverIterations(int iterations)
+  {
+    _solverIterations = iterations;
+  }
+
+  static bool isValidSolverIterations(int iterations)
+  {
+    return iterations >= MIN_SOLVER_ITERATIONS && iterations <= MAX_SOLVER_ITERATIONS;
+  }
+
+  static constexpr int MIN_SOLVER_ITERATIONS = 1;
+  static constexpr int MAX_SOLVER_ITERATIONS = 10000;
 
   /**
      * \todo check this function
@@ -341,6 +366,7 @@ private:
   DataController *_data;
   Status status;
   int _frequency; // Just for read out. Setting it has no effect
+  int _solverIterations;
 };
 
 // the types of the class factory for the concrete implementations of RobotController's

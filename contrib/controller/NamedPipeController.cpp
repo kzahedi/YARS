@@ -8,12 +8,16 @@
 #define __QUIT_STRING          "QUIT"
 #define __CONFIGURATION_STRING "CONFIGURATION"
 #define __RESET_STRING         "RESET"
+#define __SET_SOLVER_ITERATIONS_STRING "SET SOLVER ITERATIONS"
+#define __GET_SOLVER_ITERATIONS_STRING "GET SOLVER ITERATIONS"
 
 #define __ACTUATORS            1000
 #define __SENSORS              1001
 #define __QUIT                 1002
 #define __CONFIGURATION        1003
 #define __RESET                1004
+#define __SET_SOLVER_ITERATIONS 1005
+#define __GET_SOLVER_ITERATIONS 1006
 
 using namespace std;
 
@@ -23,6 +27,7 @@ void NamedPipeController::update()
   bool motorCommandsGiven = false;
   stringstream oss;
   string s;
+  int iterations = 0;
 
   unsetStatus();
 
@@ -60,6 +65,20 @@ void NamedPipeController::update()
       case __RESET:
         if(debug) cout << "received reset" << endl;
         setReset();
+        break;
+      case __SET_SOLVER_ITERATIONS:
+        pipe >> iterations;
+        if(debug) cout << "received solver iterations " << iterations << endl;
+        if(!isValidSolverIterations(iterations))
+        {
+          YarsErrorHandler::push("NamedPipeController controller::update: \"%s\" takes a whole number from %d to %d, but received %d",
+              s.c_str(), MIN_SOLVER_ITERATIONS, MAX_SOLVER_ITERATIONS, iterations);
+        }
+        setSolverIterations(iterations);
+        break;
+      case __GET_SOLVER_ITERATIONS:
+        if(debug) cout << "sending solver iterations " << getSolverIterations() << endl;
+        pipe << getSolverIterations();
         break;
       case __QUIT:
         if(debug) cout << "received quit" << endl;
@@ -119,6 +138,8 @@ void NamedPipeController::init()
   commands[__QUIT_STRING]          = __QUIT;
   commands[__CONFIGURATION_STRING] = __CONFIGURATION;
   commands[__RESET_STRING]         = __RESET;
+  commands[__SET_SOLVER_ITERATIONS_STRING] = __SET_SOLVER_ITERATIONS;
+  commands[__GET_SOLVER_ITERATIONS_STRING] = __GET_SOLVER_ITERATIONS;
 
   if(debug) printSensorMotorConfiguration();
 
