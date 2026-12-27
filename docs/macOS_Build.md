@@ -1,5 +1,8 @@
 # Building YARS on macOS
 
+> The quick way: `scripts/release/macos.sh` fetches and builds everything, runs the tests and packs a folder that works on other Macs
+> (into `build-release/`). It needs Xcode's command line tools, cmake and pkg-config, and nothing else from Homebrew.
+
 > Status: verified on macOS 14 (Sonoma) Apple Silicon. Earlier Intel
 > macOS versions are likely fine too — Homebrew package names and the
 > Ogre build flags are the same.
@@ -35,6 +38,12 @@ git submodule update --init --recursive
 The `ext/ogre-source` submodule is large (~135 MB checked out).
 
 ## 2. Build Ogre 14
+
+With Xcode 27, first repair the way Ogre reads its list of plugins. Without this YARS has no window ("No render systems available"):
+
+```bash
+git -C ext/ogre-source apply ../../scripts/release/ogre-first-entry.patch
+```
 
 ```bash
 cmake -S ext/ogre-source -B ext/ogre/build \
@@ -129,9 +138,9 @@ Common flags:
 
 ## 5. CI reference
 
-The authoritative recipe lives in `.github/workflows/macos-build.yml`.
-If something in this document drifts from CI, CI wins — the workflow
-is what's actually exercised on every push.
+The workflows in `.github/workflows` are switched off since December 2026.
+Releases are built and tested on a Mac with `scripts/release/macos.sh`; if
+this document drifts from that script, the script wins.
 
 ## 6. Refreshing a stale Ogre install
 

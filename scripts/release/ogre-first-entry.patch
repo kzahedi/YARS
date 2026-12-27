@@ -1,0 +1,13 @@
+diff --git a/OgreMain/src/OgreConfigFile.cpp b/OgreMain/src/OgreConfigFile.cpp
+index bb45253..f45b0f7 100644
+--- a/OgreMain/src/OgreConfigFile.cpp
++++ b/OgreMain/src/OgreConfigFile.cpp
+@@ -151,7 +151,7 @@ namespace Ogre {
+         {
+             SettingsMultiMap::const_iterator i;
+ 
+-            i = seci->second.find(key);
++            i = seci->second.lower_bound(key); // the first match; find() may return any of them
+             // Iterate over matches
+             while (i != seci->second.end() && i->first == key)
+             {

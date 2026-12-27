@@ -1,7 +1,14 @@
 add_compile_definitions(YARS_INSTALL_PATH="${CMAKE_INSTALL_PREFIX}")
 # Absolute repo root, used by OgreHandler::initialiseResources to locate
 # ext/ogre/install/Media (Ogre's shadow textures) regardless of cwd.
-add_compile_definitions(YARS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# For a package that is used on another computer: shaders and Ogre's media are looked for in the folder YARS is started in, like
+# meshes and materials, and not where it was built. scripts/release/macos.sh lays the folder out like this.
+option(YARS_PORTABLE "Do not look for files where YARS was built" OFF)
+if(YARS_PORTABLE)
+  add_compile_definitions(YARS_SOURCE_DIR=".")
+else()
+  add_compile_definitions(YARS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+endif()
 
 if(YARS_EXAMPLES)
   add_definitions(-DWITH_EXAMPLES)

@@ -245,7 +245,16 @@ void TCPIP::init()
   int &last = lastPorts[port];
   try
   {
-    port = socket.accept(last == 0 || last == 65535 ? port : last + 1);
+    const int next = last == 0 || last == 65535 ? port : last + 1;
+    try
+    {
+      port = socket.accept(next);
+    }
+    catch (const SocketException &)
+    {
+      if (next == port) throw;
+      port = socket.accept(port); // the last numbers are taken, for example by another YARS: begin again
+    }
   }
   catch (const SocketException &e)
   {

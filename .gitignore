@@ -4,6 +4,7 @@ tags
 .DS_Store
 build
 build-asan/
+build-release/
 /lib
 _deps/
 shader_cache/

@@ -43,6 +43,17 @@ python3 scripts/json-schema-check.py my.json          # validate a config
 python3 scripts/json-canonicalize.py my.json          # normalize formatting
 ```
 
+## Download
+
+Ready-made for Macs with an Apple chip and macOS 14 or newer: `yars-<version>-macos-arm64.tar.gz` under [Releases](https://github.com/kzahedi/YARS/releases). It needs nothing else.
+
+```bash
+tar xzf yars-*-macos-arm64.tar.gz && cd yars-*-macos-arm64
+./bin/yars --xml xml/braitenberg.json
+```
+
+If you load it with a browser, macOS refuses to open it at first, since it is not signed by a registered developer. `xattr -dr com.apple.quarantine <the folder>` allows it; with `curl -LO` this does not happen.
+
 ## Building
 
 - macOS: [docs/macOS_Build.md](docs/macOS_Build.md)
