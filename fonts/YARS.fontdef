@@ -25,7 +25,7 @@ font Legend
 font MyFont
 {
     type       truetype
-    source     arial.ttf
+    source     FreeSans.ttf
     size       16
     resolution 72
 }

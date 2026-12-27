@@ -51,7 +51,7 @@ python3 scripts/json-canonicalize.py my.json          # normalize formatting
 
 ### Third party files
 <b> Fonts </b><br>
-http://www.fontspace.com
+FreeSans, FreeSansBold - GNU FreeFont, https://www.gnu.org/software/freefont/ (GPL 3 or later, with the font exception)
 
 <b>Images</b><br>
 CBT.jpg    - http://www.flickr.com/photos/stallio/3149911976/sizes/o/in/photostream/<br>
