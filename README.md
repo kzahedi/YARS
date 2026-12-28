@@ -3,6 +3,8 @@ YARS - Yet Another Robot Simulator
 
 A simulated ant that learns to walk in YARS, from a neural network of random numbers: [video](https://www.youtube.com/watch?v=1z0EowgQ8gU). She learns with [POLAR](https://github.com/kzahedi/POLAR), a tool for reinforcement learning on complex robots.
 
+Walks calculated by YARS and rendered in Blender, a minute each: [the ant](https://www.youtube.com/watch?v=k7mSkt_nWgU) and [a humanoid robot](https://www.youtube.com/watch?v=FDYlXsFuEdo) from the project [human-walk](https://github.com/kzahedi/human-walk).
+
 A selection of older creatures in action can be found [here](https://www.youtube.com/watch?v=T3gDxaLcmUw).
 
 Other videos can be found [here](https://www.youtube.com/playlist?list=PLrIVgT56nVQ55q0DNvVbGHfMf87PBnOM-).
